@@ -152,10 +152,26 @@
 <body class="bg-canvas-light dark:bg-canvas-dark text-slate-800 dark:text-[#E6EAF0] min-h-screen transition-colors duration-200 selection:bg-[#476484]/20 dark:selection:bg-[#82A3C7]/30 overflow-x-hidden flex flex-col">
 
   <!-- ===================================================================== -->
-  <!-- [1] 영구 데이터 편집 영역                                              -->
-  <!--     ※ 직접 자료를 추가/수정하거나 바이브코딩으로 확장할 때 이 영역만 편집하세요. -->
+  <!-- [1] 영구 데이터 & 무료 DB(Supabase) 설정 영역                         -->
+  <!--     ※ 직접 자료를 추가/수정하거나 Supabase를 연결할 때 이 영역만 편집하세요. -->
   <!-- ===================================================================== -->
   <script>
+    /**
+     * ======================================================================
+     * SUPABASE_CONFIG (무료 DB 연동 설정 — 선택 사항)
+     * ----------------------------------------------------------------------
+     * 아래 url과 anonKey를 입력하고 배포하면, 모든 방문자가 내 Supabase DB의
+     * 최신 자료를 실시간으로 불러오게 됩니다.
+     * - 비워두면 기존처럼 아래 DEFAULT_ARCHIVE_DATA(정적 모드)로 동작합니다.
+     * - 설정 방법 및 1초 테이블 생성 SQL은 사이트 우측 상단 [DB / 관리자] 탭에서
+     *   그대로 복사해서 사용하실 수 있습니다.
+     * ======================================================================
+     */
+    const SUPABASE_CONFIG = {
+      url: "", // 예: "https://xxxxxxxxxxxx.supabase.co"
+      anonKey: "", // 예: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    };
+
     /**
      * ======================================================================
      * DEFAULT_ARCHIVE_DATA (텬밤 아카이브 기본 데이터 배열)
@@ -392,13 +408,24 @@
 
       <div class="flex items-center gap-2 shrink-0">
         <button
+          id="open-db-modal-btn"
+          type="button"
+          title="DB 연동 및 관리자 로그인"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-medium bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark text-slate-600 dark:text-[#CBD5E1] hover:bg-subtle-light dark:hover:bg-subtle-dark transition active:scale-[0.98] whitespace-nowrap"
+        >
+          <span id="db-status-dot" class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0"></span>
+          <span id="db-status-label" class="hidden md:inline">로컬 모드</span>
+          <i data-lucide="database" class="w-3.5 h-3.5 md:hidden"></i>
+        </button>
+
+        <button
           id="open-add-modal-btn"
           type="button"
           class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-accent-light hover:bg-[#3A536F] dark:bg-accent-dark/20 dark:hover:bg-accent-dark/30 text-white dark:text-[#C8DCF2] border border-transparent dark:border-accent-dark/30 transition shadow-sm active:scale-[0.98] whitespace-nowrap"
         >
           <i data-lucide="plus" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">자료 추가 / 코드 생성</span>
-          <span class="sm:hidden">자료 추가</span>
+          <span class="hidden sm:inline">자료 추가</span>
+          <span class="sm:hidden">추가</span>
         </button>
 
         <button
@@ -702,20 +729,31 @@
       </div>
 
       <!-- 모달 내부 탭 -->
-      <div class="flex border-b border-borderline-light dark:border-borderline-dark px-5 gap-4 shrink-0 bg-canvas-light/60 dark:bg-canvas-dark/40">
+      <div class="flex border-b border-borderline-light dark:border-borderline-dark px-5 gap-4 shrink-0 bg-canvas-light/60 dark:bg-canvas-dark/40 overflow-x-auto no-scrollbar">
         <button
           id="modal-tab-form-btn"
           type="button"
-          class="py-2.5 text-sm border-b-2 transition font-semibold border-accent-light dark:border-accent-dark text-accent-light dark:text-accent-dark"
+          class="shrink-0 py-2.5 text-sm border-b-2 transition font-semibold border-accent-light dark:border-accent-dark text-accent-light dark:text-accent-dark"
         >
           새 자료 입력
         </button>
         <button
+          id="modal-tab-db-btn"
+          type="button"
+          class="shrink-0 py-2.5 text-sm border-b-2 transition font-medium border-transparent text-slate-500 dark:text-[#94A0B2] hover:text-slate-800 dark:hover:text-slate-200 inline-flex items-center gap-1.5"
+        >
+          DB 연동 / 관리자
+          <span
+            id="modal-db-badge"
+            class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 font-semibold leading-none"
+          >ON</span>
+        </button>
+        <button
           id="modal-tab-manage-btn"
           type="button"
-          class="py-2.5 text-sm border-b-2 transition font-medium border-transparent text-slate-500 dark:text-[#94A0B2] hover:text-slate-800 dark:hover:text-slate-200 inline-flex items-center gap-1.5"
+          class="shrink-0 py-2.5 text-sm border-b-2 transition font-medium border-transparent text-slate-500 dark:text-[#94A0B2] hover:text-slate-800 dark:hover:text-slate-200 inline-flex items-center gap-1.5"
         >
-          임시 데이터 / 코드 복사
+          임시 / JSON
           <span
             id="modal-temp-count-badge"
             class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-semibold leading-none"
@@ -727,6 +765,17 @@
       <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
         <!-- [탭 1] 입력 폼 -->
         <form id="add-item-form" class="space-y-4" novalidate>
+          <!-- DB 저장 모드 안내 배너 -->
+          <div
+            id="form-db-mode-banner"
+            class="hidden rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-300 items-center justify-between gap-2"
+          >
+            <span class="inline-flex items-center gap-1.5 font-medium">
+              <i data-lucide="cloud-upload" class="w-4 h-4 shrink-0"></i>
+              관리자 로그인됨 · 입력한 자료가 Supabase DB에 즉시 영구 저장됩니다.
+            </span>
+          </div>
+
           <div
             id="form-error-box"
             class="hidden rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 items-start gap-2"
@@ -913,7 +962,175 @@
           </div>
         </form>
 
-        <!-- [탭 2] 임시 데이터 관리 & 코드용 JSON 출력 -->
+        <!-- [탭 2] 무료 DB(Supabase) 연동 및 1인 관리자 로그인 -->
+        <div id="modal-db-panel" class="hidden space-y-4">
+          <!-- 현재 연결 상태 카드 -->
+          <div class="rounded-xl bg-subtle-light/70 dark:bg-subtle-dark/80 border border-borderline-light dark:border-borderline-dark p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs space-y-0.5">
+              <p id="db-panel-status-title" class="font-bold text-slate-800 dark:text-[#F1F5F9]">
+                현재 로컬(정적) 모드로 동작 중입니다
+              </p>
+              <p id="db-panel-status-desc" class="text-slate-500 dark:text-[#94A0B2]">
+                무료 Supabase 프로젝트를 연결하면 사이트에서 바로 자료를 영구 저장·삭제할 수 있습니다.
+              </p>
+            </div>
+            <button
+              id="db-refresh-btn"
+              type="button"
+              class="hidden px-3 py-1.5 rounded-xl text-xs font-medium bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark hover:bg-subtle-light dark:hover:bg-subtle-dark transition inline-flex items-center gap-1"
+            >
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              DB 새로고침
+            </button>
+          </div>
+
+          <!-- 1단계: 프로젝트 URL & Anon Key 설정 -->
+          <div class="space-y-2.5 rounded-xl border border-borderline-light dark:border-borderline-dark p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold text-slate-800 dark:text-[#F1F5F9]">
+                1단계. Supabase 연결 정보 입력
+              </h3>
+              <button
+                id="db-copy-config-btn"
+                type="button"
+                class="text-[11px] font-semibold text-accent-light dark:text-accent-dark hover:underline inline-flex items-center gap-1"
+              >
+                <i data-lucide="copy" class="w-3 h-3"></i>
+                코드용 설정 복사
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-[#94A0B2] leading-relaxed">
+              Supabase 대시보드 → <strong>Project Settings → API</strong>에서 Project URL과 <code>anon public</code> 키를 복사해 입력하세요.
+              모든 방문자에게 적용하려면 <strong>[코드용 설정 복사]</strong> 후 <code>index.html</code> 상단의 <code>SUPABASE_CONFIG</code>에 붙여넣어 배포하세요.
+            </p>
+            <div class="space-y-2">
+              <input
+                id="db-url-input"
+                type="url"
+                placeholder="Project URL (예: https://abcdefgh.supabase.co)"
+                class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
+              />
+              <input
+                id="db-key-input"
+                type="text"
+                placeholder="Anon Public Key (eyJhbGci...)"
+                class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
+              />
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                id="db-save-config-btn"
+                type="button"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-accent-light hover:bg-[#3A536F] dark:bg-accent-dark dark:hover:bg-[#95B3D4] text-white dark:text-[#0F172A] transition inline-flex items-center gap-1.5"
+              >
+                <i data-lucide="plug" class="w-3.5 h-3.5"></i>
+                연결 저장 및 불러오기
+              </button>
+              <button
+                id="db-disconnect-btn"
+                type="button"
+                class="hidden px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+              >
+                브라우저 연결 해제
+              </button>
+            </div>
+          </div>
+
+          <!-- 2단계: 테이블 & 보안(RLS) 1초 생성 SQL -->
+          <div class="space-y-2 rounded-xl border border-borderline-light dark:border-borderline-dark p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold text-slate-800 dark:text-[#F1F5F9]">
+                2단계. DB 테이블 & 보안 정책 생성 (최초 1회)
+              </h3>
+              <button
+                id="db-copy-sql-btn"
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-subtle-light dark:bg-subtle-dark hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition inline-flex items-center gap-1"
+              >
+                <i data-lucide="copy" class="w-3 h-3"></i>
+                SQL 복사
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-[#94A0B2] leading-relaxed">
+              Supabase 좌측 메뉴 <strong>SQL Editor → New query</strong>에 아래 SQL을 붙여넣고 <strong>Run</strong>을 누르세요. (읽기는 전체 공개, 추가/삭제는 로그인한 관리자만 허용됩니다.)
+            </p>
+            <pre
+              id="db-sql-pre"
+              class="w-full max-h-36 overflow-auto rounded-xl p-3 text-[10.5px] leading-relaxed font-mono bg-[#0F172A] text-[#E2E8F0] border border-slate-800 select-all"
+            ></pre>
+          </div>
+
+          <!-- 3단계: 관리자 로그인 (쓰기/삭제 권한) -->
+          <div class="space-y-2.5 rounded-xl border border-borderline-light dark:border-borderline-dark p-3.5">
+            <h3 class="text-xs font-bold text-slate-800 dark:text-[#F1F5F9]">
+              3단계. 관리자 로그인 (자료 등록 · 삭제 권한)
+            </h3>
+
+            <!-- 비로그인 폼 -->
+            <div id="db-auth-logged-out" class="space-y-2">
+              <p class="text-[11px] text-slate-500 dark:text-[#94A0B2] leading-relaxed">
+                Supabase <strong>Authentication → Users → Add user</strong>에서 본인 이메일/비밀번호를 1개 생성한 뒤 로그인하세요.
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  id="db-login-email"
+                  type="email"
+                  autocomplete="username"
+                  placeholder="관리자 이메일"
+                  class="w-full px-3 py-2 rounded-xl text-xs bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
+                />
+                <input
+                  id="db-login-password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="비밀번호"
+                  class="w-full px-3 py-2 rounded-xl text-xs bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
+                />
+              </div>
+              <button
+                id="db-login-btn"
+                type="button"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-900 dark:bg-[#E6EAF0] dark:hover:bg-white text-white dark:text-[#12151A] transition inline-flex items-center gap-1.5"
+              >
+                <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                관리자 로그인
+              </button>
+            </div>
+
+            <!-- 로그인 완료 상태 -->
+            <div id="db-auth-logged-in" class="hidden space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
+                  <i data-lucide="shield-check" class="w-4 h-4"></i>
+                  <span id="db-logged-in-email"></span> 로그인 중
+                </span>
+                <button
+                  id="db-logout-btn"
+                  type="button"
+                  class="px-3 py-1.5 rounded-xl text-xs font-medium bg-subtle-light dark:bg-subtle-dark hover:bg-slate-200 dark:hover:bg-slate-700 transition inline-flex items-center gap-1"
+                >
+                  <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                  로그아웃
+                </button>
+              </div>
+              <div class="pt-2 border-t border-borderline-light dark:border-borderline-dark flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 dark:text-[#94A0B2]">
+                  DB가 비어있다면 초기 샘플/임시 데이터를 한 번에 올릴 수 있습니다.
+                </span>
+                <button
+                  id="db-seed-btn"
+                  type="button"
+                  class="px-3 py-1.5 rounded-xl text-xs font-medium bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark hover:border-accent-light dark:hover:border-accent-dark transition inline-flex items-center gap-1"
+                >
+                  <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+                  기본 샘플 DB로 일괄 업로드
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- [탭 3] 임시 데이터 관리 & 코드용 JSON 출력 -->
         <div id="modal-manage-panel" class="hidden space-y-4">
           <div class="rounded-xl bg-subtle-light/70 dark:bg-subtle-dark/80 border border-borderline-light dark:border-borderline-dark p-3.5 text-xs text-slate-600 dark:text-[#CBD5E1] leading-relaxed">
             <p class="font-semibold text-slate-800 dark:text-[#F1F5F9] mb-1">영구 배포 가이드</p>
@@ -1026,6 +1243,52 @@
       // ---------------------------------------------------------------------
       const STORAGE_KEY_CUSTOM = "tyunbam_custom_data_v1";
       const STORAGE_KEY_THEME = "tyunbam_theme";
+      const STORAGE_KEY_DB_CFG = "tyunbam_supabase_cfg_v1";
+      const STORAGE_KEY_DB_AUTH = "tyunbam_supabase_auth_v1";
+
+      const SUPABASE_SETUP_SQL = `-- 1. 아카이브 테이블 생성
+create table if not exists public.archive_items (
+  id text primary key,
+  category text not null,
+  date text not null,
+  title text not null,
+  content text not null default '',
+  source text default '',
+  member_count integer default 2,
+  challenge text default '',
+  youtube_url text default '',
+  weverse_url text default '',
+  timestamps jsonb default '[]'::jsonb,
+  image_url text default '',
+  tags text[] default '{}'::text[],
+  created_at timestamptz default now()
+);
+
+-- 2. 보안(RLS) 활성화: 읽기는 누구나, 추가/수정/삭제는 로그인한 관리자만
+alter table public.archive_items enable row level security;
+
+drop policy if exists "Public read archive" on public.archive_items;
+create policy "Public read archive"
+  on public.archive_items for select
+  using (true);
+
+drop policy if exists "Admin insert archive" on public.archive_items;
+create policy "Admin insert archive"
+  on public.archive_items for insert
+  to authenticated
+  with check (true);
+
+drop policy if exists "Admin update archive" on public.archive_items;
+create policy "Admin update archive"
+  on public.archive_items for update
+  to authenticated
+  using (true);
+
+drop policy if exists "Admin delete archive" on public.archive_items;
+create policy "Admin delete archive"
+  on public.archive_items for delete
+  to authenticated
+  using (true);`;
 
       const CATEGORY_TABS = [
         { key: "전체", label: "전체", icon: "layout-grid" },
@@ -1089,6 +1352,13 @@
       // ---------------------------------------------------------------------
       const state = {
         customItems: loadCustomItems(),
+        dbConfig: loadDbConfig(),
+        dbAuth: loadDbAuth(),
+        dbItems: null, // null이면 로컬 모드, 배열이면 Supabase DB 모드
+        dbLoading: false,
+        dbError: "",
+        deleteArmedId: null,
+        deleteTimerId: null,
         activeTab: "전체",
         globalQuery: "",
         tabQuery: "",
@@ -1107,7 +1377,7 @@
           itemId: null,
         },
         // 자료 추가 / JSON 모달 상태
-        modalTab: "form", // "form" | "manage"
+        modalTab: "form", // "form" | "db" | "manage"
         jsonViewMode: "temp", // "temp" | "all"
         formMemberCount: "2",
         formTimestamps: [{ id: 1, time: "", label: "" }],
@@ -1119,8 +1389,373 @@
       let touchStartX = null;
 
       // ---------------------------------------------------------------------
-      // 3. 순수 유틸리티 함수
+      // 3. 순수 유틸리티 & Supabase 연동 헬퍼
       // ---------------------------------------------------------------------
+
+      /** localStorage 임시 자료 불러오기 */
+      function loadCustomItems() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_CUSTOM);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      /** Supabase 설정 로드 (코드 상단 SUPABASE_CONFIG 우선, 없으면 localStorage) */
+      function loadDbConfig() {
+        const codeUrl =
+          typeof SUPABASE_CONFIG === "object" && SUPABASE_CONFIG && SUPABASE_CONFIG.url
+            ? String(SUPABASE_CONFIG.url).trim().replace(/\/+$/, "")
+            : "";
+        const codeKey =
+          typeof SUPABASE_CONFIG === "object" && SUPABASE_CONFIG && SUPABASE_CONFIG.anonKey
+            ? String(SUPABASE_CONFIG.anonKey).trim()
+            : "";
+        if (codeUrl && codeKey) {
+          return { url: codeUrl, anonKey: codeKey, fromCode: true };
+        }
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_DB_CFG);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.url && parsed.anonKey) {
+              return {
+                url: String(parsed.url).trim().replace(/\/+$/, ""),
+                anonKey: String(parsed.anonKey).trim(),
+                fromCode: false,
+              };
+            }
+          }
+        } catch (err) {}
+        return { url: "", anonKey: "", fromCode: false };
+      }
+
+      /** 저장된 관리자 인증 세션 로드 */
+      function loadDbAuth() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_DB_AUTH);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return parsed && parsed.access_token ? parsed : null;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function persistDbAuth(auth) {
+        state.dbAuth = auth;
+        try {
+          if (auth) {
+            localStorage.setItem(STORAGE_KEY_DB_AUTH, JSON.stringify(auth));
+          } else {
+            localStorage.removeItem(STORAGE_KEY_DB_AUTH);
+          }
+        } catch (err) {}
+      }
+
+      function isDbConfigured() {
+        return Boolean(state.dbConfig.url && state.dbConfig.anonKey);
+      }
+
+      function isAdminLoggedIn() {
+        return Boolean(isDbConfigured() && state.dbAuth && state.dbAuth.access_token);
+      }
+
+      /** DB 레코드(snake_case) -> 앱 아이템(camelCase) 변환 */
+      function dbRowToItem(row) {
+        return {
+          id: row.id,
+          category: row.category || "떡밥",
+          date: row.date || "",
+          title: row.title || "",
+          content: row.content || "",
+          source: row.source || "",
+          memberCount: row.member_count || 2,
+          challenge: row.challenge || "",
+          youtubeUrl: row.youtube_url || "",
+          weverseUrl: row.weverse_url || "",
+          timestamps: Array.isArray(row.timestamps) ? row.timestamps : [],
+          imageUrl: row.image_url || "",
+          tags: Array.isArray(row.tags) ? row.tags : [],
+          _isTemp: false,
+          _fromDb: true,
+        };
+      }
+
+      /** 앱 아이템(camelCase) -> DB 레코드(snake_case) 변환 */
+      function itemToDbRow(item) {
+        return {
+          id: item.id,
+          category: item.category,
+          date: item.date,
+          title: item.title,
+          content: item.content || "",
+          source: item.source || "",
+          member_count:
+            item.category === "위버스 라이브"
+              ? Number(item.memberCount) === 3
+                ? 3
+                : 2
+              : null,
+          challenge: item.challenge || "",
+          youtube_url: item.youtubeUrl || "",
+          weverse_url: item.weverseUrl || "",
+          timestamps: Array.isArray(item.timestamps) ? item.timestamps : [],
+          image_url: item.imageUrl || "",
+          tags: Array.isArray(item.tags) ? item.tags : [],
+        };
+      }
+
+      /** 만료된 Supabase 토큰 자동 갱신 */
+      async function ensureFreshToken() {
+        if (!state.dbAuth || !state.dbAuth.access_token) return null;
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (state.dbAuth.expires_at && state.dbAuth.expires_at - 60 > nowSec) {
+          return state.dbAuth.access_token;
+        }
+        if (!state.dbAuth.refresh_token) return state.dbAuth.access_token;
+        try {
+          const res = await fetch(
+            `${state.dbConfig.url}/auth/v1/token?grant_type=refresh_token`,
+            {
+              method: "POST",
+              headers: {
+                apikey: state.dbConfig.anonKey,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ refresh_token: state.dbAuth.refresh_token }),
+            }
+          );
+          if (!res.ok) {
+            persistDbAuth(null);
+            return null;
+          }
+          const data = await res.json();
+          const refreshed = {
+            access_token: data.access_token,
+            refresh_token: data.refresh_token,
+            expires_at:
+              Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
+            email: (data.user && data.user.email) || state.dbAuth.email || "",
+          };
+          persistDbAuth(refreshed);
+          return refreshed.access_token;
+        } catch (err) {
+          return state.dbAuth.access_token;
+        }
+      }
+
+      /** Supabase에서 전체 아카이브 불러오기 */
+      async function fetchDbItems(silent) {
+        if (!isDbConfigured()) {
+          state.dbItems = null;
+          state.dbError = "";
+          renderDbStatusUI();
+          return false;
+        }
+        state.dbLoading = true;
+        state.dbError = "";
+        renderDbStatusUI();
+        try {
+          const res = await fetch(
+            `${state.dbConfig.url}/rest/v1/archive_items?select=*&order=date.desc,created_at.desc`,
+            {
+              headers: {
+                apikey: state.dbConfig.anonKey,
+                Authorization: `Bearer ${state.dbConfig.anonKey}`,
+              },
+            }
+          );
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+          }
+          const rows = await res.json();
+          state.dbItems = Array.isArray(rows) ? rows.map(dbRowToItem) : [];
+          state.dbLoading = false;
+          renderDbStatusUI();
+          renderAll();
+          if (!silent) {
+            showToast(
+              `Supabase DB에서 ${state.dbItems.length}건의 자료를 불러왔습니다.`,
+              "success"
+            );
+          }
+          return true;
+        } catch (err) {
+          state.dbLoading = false;
+          state.dbError = err && err.message ? err.message : String(err);
+          state.dbItems = null;
+          renderDbStatusUI();
+          if (!silent) {
+            showToast("DB 연결 실패: URL/Key 또는 테이블 생성을 확인해 주세요.", "error");
+          }
+          return false;
+        }
+      }
+
+      /** Supabase DB에 새 항목 저장 (관리자 인증 필요) */
+      async function insertDbItem(item) {
+        const token = await ensureFreshToken();
+        if (!token) {
+          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        const res = await fetch(`${state.dbConfig.url}/rest/v1/archive_items`, {
+          method: "POST",
+          headers: {
+            apikey: state.dbConfig.anonKey,
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify(itemToDbRow(item)),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`저장 실패 (${res.status}): ${errText.slice(0, 120)}`);
+        }
+        const rows = await res.json();
+        return Array.isArray(rows) && rows[0] ? dbRowToItem(rows[0]) : item;
+      }
+
+      /** Supabase DB에서 항목 삭제 (관리자 인증 필요) */
+      async function deleteDbItem(itemId) {
+        const token = await ensureFreshToken();
+        if (!token) {
+          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        const res = await fetch(
+          `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
+            itemId
+          )}`,
+          {
+            method: "DELETE",
+            headers: {
+              apikey: state.dbConfig.anonKey,
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`삭제 실패 (${res.status}): ${errText.slice(0, 120)}`);
+        }
+      }
+
+      /** 관리자 이메일/비밀번호 로그인 */
+      async function loginDbAdmin(email, password) {
+        if (!isDbConfigured()) {
+          showToast("먼저 1단계에서 Supabase URL과 Anon Key를 연결해 주세요.", "error");
+          return;
+        }
+        if (!email || !password) {
+          showToast("관리자 이메일과 비밀번호를 모두 입력해 주세요.", "error");
+          return;
+        }
+        dom.dbLoginBtn.disabled = true;
+        try {
+          const res = await fetch(
+            `${state.dbConfig.url}/auth/v1/token?grant_type=password`,
+            {
+              method: "POST",
+              headers: {
+                apikey: state.dbConfig.anonKey,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ email, password }),
+            }
+          );
+          const data = await res.json();
+          if (!res.ok || !data.access_token) {
+            throw new Error(
+              data.error_description || data.msg || "이메일 또는 비밀번호를 확인해 주세요."
+            );
+          }
+          persistDbAuth({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token,
+            expires_at:
+              Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
+            email: (data.user && data.user.email) || email,
+          });
+          dom.dbLoginPassword.value = "";
+          renderDbStatusUI();
+          renderAll();
+          showToast("관리자 로그인 완료! 이제 자료를 DB에 바로 저장할 수 있습니다.", "success");
+        } catch (err) {
+          showToast(
+            err && err.message ? err.message : "로그인에 실패했습니다.",
+            "error"
+          );
+        } finally {
+          dom.dbLoginBtn.disabled = false;
+        }
+      }
+
+      /** 관리자 로그아웃 */
+      async function logoutDbAdmin() {
+        const token = state.dbAuth && state.dbAuth.access_token;
+        persistDbAuth(null);
+        renderDbStatusUI();
+        renderAll();
+        showToast("관리자 로그아웃되었습니다.", "info");
+        if (isDbConfigured() && token) {
+          try {
+            await fetch(`${state.dbConfig.url}/auth/v1/logout`, {
+              method: "POST",
+              headers: {
+                apikey: state.dbConfig.anonKey,
+                Authorization: `Bearer ${token}`,
+              },
+            });
+          } catch (err) {}
+        }
+      }
+
+      /** 기본 샘플 데이터를 Supabase DB로 일괄 업로드 (Upsert) */
+      async function seedDefaultDataToDb() {
+        if (!isAdminLoggedIn()) {
+          showToast("먼저 관리자 로그인을 해주세요.", "error");
+          return;
+        }
+        dom.dbSeedBtn.disabled = true;
+        try {
+          const token = await ensureFreshToken();
+          const payload = BASE_DATA.map(itemToDbRow);
+          const res = await fetch(
+            `${state.dbConfig.url}/rest/v1/archive_items?on_conflict=id`,
+            {
+              method: "POST",
+              headers: {
+                apikey: state.dbConfig.anonKey,
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+                Prefer: "resolution=merge-duplicates",
+              },
+              body: JSON.stringify(payload),
+            }
+          );
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`업로드 실패 (${res.status}): ${errText.slice(0, 120)}`);
+          }
+          await fetchDbItems(true);
+          showToast(
+            `기본 샘플 데이터 ${payload.length}건이 Supabase DB에 업로드되었습니다!`,
+            "success"
+          );
+        } catch (err) {
+          showToast(
+            err && err.message ? err.message : "샘플 업로드에 실패했습니다.",
+            "error"
+          );
+        } finally {
+          dom.dbSeedBtn.disabled = false;
+        }
+      }
 
       /** HTML 특수문자 이스케이프 (XSS 방지) */
       function escapeHtml(str) {
@@ -1367,6 +2002,10 @@
       // ---------------------------------------------------------------------
 
       function getAllItems() {
+        // Supabase DB가 정상 연결되어 로드된 경우 DB 데이터를 기준으로 표시
+        if (Array.isArray(state.dbItems)) {
+          return state.dbItems;
+        }
         const tempList = state.customItems.map((i) =>
           Object.assign({}, i, { _isTemp: true })
         );
@@ -1445,6 +2084,9 @@
       // ---------------------------------------------------------------------
       const dom = {
         brandHomeBtn: document.getElementById("brand-home-btn"),
+        openDbModalBtn: document.getElementById("open-db-modal-btn"),
+        dbStatusDot: document.getElementById("db-status-dot"),
+        dbStatusLabel: document.getElementById("db-status-label"),
         openAddModalBtn: document.getElementById("open-add-modal-btn"),
         footerAddModalBtn: document.getElementById("footer-add-modal-btn"),
         themeToggleBtn: document.getElementById("theme-toggle-btn"),
@@ -1483,9 +2125,12 @@
         addModal: document.getElementById("add-modal"),
         addModalCloseBtn: document.getElementById("add-modal-close-btn"),
         modalTabFormBtn: document.getElementById("modal-tab-form-btn"),
+        modalTabDbBtn: document.getElementById("modal-tab-db-btn"),
+        modalDbBadge: document.getElementById("modal-db-badge"),
         modalTabManageBtn: document.getElementById("modal-tab-manage-btn"),
         modalTempCountBadge: document.getElementById("modal-temp-count-badge"),
         addItemForm: document.getElementById("add-item-form"),
+        formDbModeBanner: document.getElementById("form-db-mode-banner"),
         formErrorBox: document.getElementById("form-error-box"),
         formErrorText: document.getElementById("form-error-text"),
         formCategory: document.getElementById("form-category"),
@@ -1511,6 +2156,27 @@
         ),
         formPreviewStatusText: document.getElementById("form-preview-status-text"),
         formTags: document.getElementById("form-tags"),
+        // DB 연동/관리자 패널
+        modalDbPanel: document.getElementById("modal-db-panel"),
+        dbPanelStatusTitle: document.getElementById("db-panel-status-title"),
+        dbPanelStatusDesc: document.getElementById("db-panel-status-desc"),
+        dbRefreshBtn: document.getElementById("db-refresh-btn"),
+        dbCopyConfigBtn: document.getElementById("db-copy-config-btn"),
+        dbUrlInput: document.getElementById("db-url-input"),
+        dbKeyInput: document.getElementById("db-key-input"),
+        dbSaveConfigBtn: document.getElementById("db-save-config-btn"),
+        dbDisconnectBtn: document.getElementById("db-disconnect-btn"),
+        dbCopySqlBtn: document.getElementById("db-copy-sql-btn"),
+        dbSqlPre: document.getElementById("db-sql-pre"),
+        dbAuthLoggedOut: document.getElementById("db-auth-logged-out"),
+        dbLoginEmail: document.getElementById("db-login-email"),
+        dbLoginPassword: document.getElementById("db-login-password"),
+        dbLoginBtn: document.getElementById("db-login-btn"),
+        dbAuthLoggedIn: document.getElementById("db-auth-logged-in"),
+        dbLoggedInEmail: document.getElementById("db-logged-in-email"),
+        dbLogoutBtn: document.getElementById("db-logout-btn"),
+        dbSeedBtn: document.getElementById("db-seed-btn"),
+        // 임시/JSON 패널
         modalManagePanel: document.getElementById("modal-manage-panel"),
         manageTempHeading: document.getElementById("manage-temp-heading"),
         resetTempDataBtn: document.getElementById("reset-temp-data-btn"),
@@ -1719,6 +2385,8 @@
       /** 셀카 갤러리 타일 카드 HTML */
       function buildSelfieTileHtml(item, query) {
         const safeImg = safeUrl(item.imageUrl);
+        const canDelete = Boolean(item._fromDb && isAdminLoggedIn());
+        const isArmed = state.deleteArmedId === item.id;
         return `
           <article class="group bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark rounded-2xl overflow-hidden shadow-card dark:shadow-card-dark hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col">
             <button
@@ -1755,9 +2423,26 @@
               }
             </button>
             <div class="p-3 flex flex-col gap-1.5 flex-1">
-              <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-[#F1F5F9] line-clamp-1">
-                ${highlightText(item.title, query)}
-              </h3>
+              <div class="flex items-start justify-between gap-1.5">
+                <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-[#F1F5F9] line-clamp-1">
+                  ${highlightText(item.title, query)}
+                </h3>
+                ${
+                  canDelete
+                    ? `<button
+                        type="button"
+                        data-action="delete-db-item"
+                        data-id="${escapeHtml(item.id)}"
+                        title="DB에서 삭제"
+                        class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold transition ${
+                          isArmed
+                            ? "bg-rose-600 text-white"
+                            : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                        }"
+                      >${isArmed ? "확인" : "삭제"}</button>`
+                    : ""
+                }
+              </div>
               ${
                 item.content
                   ? `<p class="text-[11px] sm:text-xs text-slate-500 dark:text-[#94A0B2] line-clamp-2 leading-relaxed">${highlightText(
@@ -1777,6 +2462,8 @@
         const videoId = extractYouTubeId(item.youtubeUrl);
         const safeWev = safeUrl(item.weverseUrl);
         const safeImg = safeUrl(item.imageUrl);
+        const canDelete = Boolean(item._fromDb && isAdminLoggedIn());
+        const isArmed = state.deleteArmedId === item.id;
 
         // 위버스 라이브 인원 배지
         let memberBadge = "";
@@ -1897,9 +2584,29 @@
                     : ""
                 }
               </div>
-              <time class="text-xs font-medium text-slate-400 dark:text-[#8E99AB] font-mono">
-                ${highlightText(formatDate(item.date), query)}
-              </time>
+              <div class="flex items-center gap-2">
+                <time class="text-xs font-medium text-slate-400 dark:text-[#8E99AB] font-mono">
+                  ${highlightText(formatDate(item.date), query)}
+                </time>
+                ${
+                  canDelete
+                    ? `<button
+                        type="button"
+                        data-action="delete-db-item"
+                        data-id="${escapeHtml(item.id)}"
+                        title="DB에서 삭제"
+                        class="px-2 py-0.5 rounded-lg text-[11px] font-semibold transition inline-flex items-center gap-1 ${
+                          isArmed
+                            ? "bg-rose-600 text-white"
+                            : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-subtle-light dark:hover:bg-subtle-dark"
+                        }"
+                      >
+                        <i data-lucide="trash-2" class="w-3 h-3"></i>
+                        ${isArmed ? "삭제 확인" : ""}
+                      </button>`
+                    : ""
+                }
+              </div>
             </div>
 
             <h3 class="text-[15px] sm:text-base font-bold text-slate-900 dark:text-[#F1F5F9] leading-snug">
@@ -2084,6 +2791,95 @@
           isDark ? "sun" : "moon"
         }" class="w-4 h-4"></i>`;
         refreshIcons(dom.themeIconSlot);
+      }
+
+      /** 헤더 및 모달 내 Supabase DB 연동 / 관리자 로그인 상태 동기화 */
+      function renderDbStatusUI() {
+        const configured = isDbConfigured();
+        const connected = Array.isArray(state.dbItems);
+        const loggedIn = isAdminLoggedIn();
+
+        // 1. 헤더 상태 표시
+        if (state.dbLoading) {
+          dom.dbStatusDot.className =
+            "w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0";
+          dom.dbStatusLabel.textContent = "DB 불러오는 중...";
+        } else if (connected && loggedIn) {
+          dom.dbStatusDot.className =
+            "w-2 h-2 rounded-full bg-emerald-500 shrink-0";
+          dom.dbStatusLabel.textContent = "DB · 관리자";
+        } else if (connected) {
+          dom.dbStatusDot.className =
+            "w-2 h-2 rounded-full bg-sky-500 shrink-0";
+          dom.dbStatusLabel.textContent = "DB 연결됨";
+        } else if (configured && state.dbError) {
+          dom.dbStatusDot.className =
+            "w-2 h-2 rounded-full bg-rose-500 shrink-0";
+          dom.dbStatusLabel.textContent = "DB 오류";
+        } else {
+          dom.dbStatusDot.className =
+            "w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0";
+          dom.dbStatusLabel.textContent = "로컬 모드";
+        }
+
+        // 2. 모달 탭 배지
+        dom.modalDbBadge.classList.toggle("hidden", !connected);
+
+        // 3. 입력 폼 상단 배너 & 저장 버튼 문구
+        if (connected && loggedIn) {
+          dom.formDbModeBanner.classList.remove("hidden");
+          dom.formDbModeBanner.classList.add("flex");
+          dom.submitPreviewBtn.innerHTML =
+            '<i data-lucide="cloud-upload" class="w-4 h-4"></i>DB에 영구 저장';
+        } else {
+          dom.formDbModeBanner.classList.add("hidden");
+          dom.formDbModeBanner.classList.remove("flex");
+          dom.submitPreviewBtn.innerHTML =
+            '<i data-lucide="check" class="w-4 h-4"></i>미리보기 추가';
+        }
+        refreshIcons(dom.submitPreviewBtn);
+
+        // 4. DB 설정 패널 내부 상태
+        if (connected) {
+          dom.dbPanelStatusTitle.textContent = loggedIn
+            ? `Supabase DB 연결됨 · 관리자 로그인 (${state.dbItems.length}건)`
+            : `Supabase DB 연결됨 · 읽기 전용 (${state.dbItems.length}건)`;
+          dom.dbPanelStatusDesc.textContent = loggedIn
+            ? "새 자료를 추가하거나 카드의 삭제 버튼을 누르면 모든 방문자에게 즉시 반영됩니다."
+            : "방문자 모드로 DB 자료를 불러오고 있습니다. 자료를 추가·삭제하려면 아래에서 관리자 로그인하세요.";
+          dom.dbRefreshBtn.classList.remove("hidden");
+          dom.dbRefreshBtn.classList.add("inline-flex");
+        } else if (configured && state.dbError) {
+          dom.dbPanelStatusTitle.textContent = "Supabase DB 연결 오류";
+          dom.dbPanelStatusDesc.textContent = `오류 내용: ${state.dbError} (2단계 SQL을 실행했는지 확인해 주세요.)`;
+          dom.dbRefreshBtn.classList.remove("hidden");
+          dom.dbRefreshBtn.classList.add("inline-flex");
+        } else {
+          dom.dbPanelStatusTitle.textContent = "현재 로컬(정적) 모드로 동작 중입니다";
+          dom.dbPanelStatusDesc.textContent =
+            "무료 Supabase 프로젝트를 연결하면 사이트에서 바로 자료를 영구 저장·삭제할 수 있습니다.";
+          dom.dbRefreshBtn.classList.add("hidden");
+          dom.dbRefreshBtn.classList.remove("inline-flex");
+        }
+
+        // 입력란 동기화
+        if (document.activeElement !== dom.dbUrlInput) {
+          dom.dbUrlInput.value = state.dbConfig.url || "";
+        }
+        if (document.activeElement !== dom.dbKeyInput) {
+          dom.dbKeyInput.value = state.dbConfig.anonKey || "";
+        }
+        dom.dbDisconnectBtn.classList.toggle(
+          "hidden",
+          !configured || state.dbConfig.fromCode
+        );
+
+        // 로그인 상태 토글
+        dom.dbAuthLoggedOut.classList.toggle("hidden", loggedIn);
+        dom.dbAuthLoggedIn.classList.toggle("hidden", !loggedIn);
+        if (loggedIn) {
+          dom.dbLoggedInEmail.textContent = state.dbAuth.email || "관리자";
+        }
       }
 
       function renderRecommendedChips() {
@@ -2689,29 +3485,34 @@
       function switchModalTab(tabName) {
         state.modalTab = tabName;
         const isForm = tabName === "form";
+        const isDb = tabName === "db";
+        const isManage = tabName === "manage";
 
         dom.addItemForm.classList.toggle("hidden", !isForm);
         dom.modalFormFooter.classList.toggle("hidden", !isForm);
         dom.modalFormFooter.classList.toggle("flex", isForm);
 
-        dom.modalManagePanel.classList.toggle("hidden", isForm);
-        dom.modalManageFooter.classList.toggle("hidden", isForm);
-        dom.modalManageFooter.classList.toggle("flex", !isForm);
+        dom.modalDbPanel.classList.toggle("hidden", !isDb);
 
-        dom.modalTabFormBtn.className = `py-2.5 text-sm border-b-2 transition ${
-          isForm
-            ? "font-semibold border-accent-light dark:border-accent-dark text-accent-light dark:text-accent-dark"
-            : "font-medium border-transparent text-slate-500 dark:text-[#94A0B2] hover:text-slate-800 dark:hover:text-slate-200"
-        }`;
-        dom.modalTabManageBtn.className = `py-2.5 text-sm border-b-2 transition inline-flex items-center gap-1.5 ${
-          !isForm
-            ? "font-semibold border-accent-light dark:border-accent-dark text-accent-light dark:text-accent-dark"
-            : "font-medium border-transparent text-slate-500 dark:text-[#94A0B2] hover:text-slate-800 dark:hover:text-slate-200"
-        }`;
+        dom.modalManagePanel.classList.toggle("hidden", !isManage);
+        dom.modalManageFooter.classList.toggle("hidden", !isManage);
+        dom.modalManageFooter.classList.toggle("flex", isManage);
 
-        if (!isForm) {
+        const activeCls =
+          "shrink-0 py-2.5 text-sm border-b-2 transition font-semibold border-accent-light dark:border-accent-dark text-accent-light dark:text-accent-dark inline-flex items-center gap-1.5";
+        const idleCls =
+          "shrink-0 py-2.5 text-sm border-b-2 transition font-medium border-transparent text-slate-500 dark:text-[#94A0B2] hover:text-slate-800 dark:hover:text-slate-200 inline-flex items-center gap-1.5";
+
+        dom.modalTabFormBtn.className = isForm ? activeCls : idleCls;
+        dom.modalTabDbBtn.className = isDb ? activeCls : idleCls;
+        dom.modalTabManageBtn.className = isManage ? activeCls : idleCls;
+
+        if (isDb) {
+          renderDbStatusUI();
+        } else if (isManage) {
           renderManagePanel();
         }
+        refreshIcons(dom.addModal);
       }
 
       function openAddModal(initialTab) {
@@ -2778,73 +3579,40 @@
             );
             return null;
           }
-          if (wevRaw && !safeUrl(wevRaw)) {
-            showFormError("위버스 링크는 http:// 또는 https://로 시작해야 합니다.");
-            return null;
-          }
-        }
-
-        const timestamps = state.formTimestamps
-          .map((r) => ({ time: r.time.trim(), label: r.label.trim() }))
-          .filter((r) => r.time || r.label);
-
-        const tags = Array.from(
-          new Set(
-            dom.formTags.value
-              .split(/[\s,]+/)
-              .map((t) => t.replace(/^#+/, "").trim())
-              .filter(Boolean)
-          )
-        );
-
-        const item = {
-          id: generateTempId(),
-          category,
-          date: date || getTodayISO(),
-          title: title || "제목 없음",
-          content,
-          source,
-          tags,
-        };
-
-        if (category === "위버스 라이브") {
-          item.memberCount = Number(state.formMemberCount) === 3 ? 3 : 2;
-        }
-        if (category === "2인 틱톡" && challenge) {
-          item.challenge = challenge;
-        }
-        if (category === "셀카") {
-          item.imageUrl = safeUrl(imgRaw) || imgRaw;
-        } else {
-          if (ytRaw) item.youtubeUrl = ytRaw;
-          if (wevRaw) item.weverseUrl = wevRaw;
-          if (timestamps.length > 0) item.timestamps = timestamps;
-        }
-
-        showFormError("");
-        return item;
-      }
-
-      function resetFormFields() {
-        dom.formTitle.value = "";
-        dom.formChallenge.value = "";
-        dom.formContent.value = "";
-        dom.formSource.value = "";
-        dom.formYoutubeUrl.value = "";
-        dom.formYtIdBadge.classList.add("hidden");
-        dom.formWeverseUrl.value = "";
-        dom.formImageUrl.value = "";
-        dom.formPreviewImg.src = "";
-        setFormPreviewStatus("idle");
-        dom.formTags.value = "";
-        state.formTimestamps = [{ id: state.nextTsRowId++, time: "", label: "" }];
-        showFormError("");
-      }
-
-      function handleSubmitPreview() {
+      async function handleSubmitPreview() {
         const newItem = buildFormItem(true);
         if (!newItem) return;
 
+        // Supabase DB 연결 + 관리자 로그인 상태면 실제 DB에 즉시 영구 저장!
+        if (Array.isArray(state.dbItems) && isAdminLoggedIn()) {
+          dom.submitPreviewBtn.disabled = true;
+          try {
+            const savedItem = await insertDbItem(newItem);
+            state.dbItems.unshift(savedItem);
+            state.globalQuery = "";
+            dom.globalSearchInput.value = "";
+            state.selectedYear = "전체";
+            state.activeTab = savedItem.category;
+            stopAllPlayers();
+            resetFormFields();
+            closeAddModal();
+            renderDbStatusUI();
+            renderAll();
+            showToast(
+              `"${savedItem.title}" 항목이 Supabase DB에 영구 저장되었습니다!`,
+              "success"
+            );
+          } catch (err) {
+            showFormError(
+              err && err.message ? err.message : "DB 저장 중 오류가 발생했습니다."
+            );
+          } finally {
+            dom.submitPreviewBtn.disabled = false;
+          }
+          return;
+        }
+
+        // 로컬(정적) 모드: 기존처럼 localStorage 임시 미리보기 저장
         state.customItems.unshift(newItem);
         const saved = persistCustomItems(state.customItems);
 
@@ -2863,6 +3631,39 @@
             : "메모리에 추가되었습니다. (저장 공간 제한)",
           "success"
         );
+      }
+
+      /** 관리자 카드 삭제 (confirm() 없이 2단계 클릭 안전 삭제) */
+      async function handleDeleteDbItemClick(itemId) {
+        if (!isAdminLoggedIn()) return;
+        if (state.deleteArmedId !== itemId) {
+          state.deleteArmedId = itemId;
+          if (state.deleteTimerId) clearTimeout(state.deleteTimerId);
+          state.deleteTimerId = setTimeout(() => {
+            state.deleteArmedId = null;
+            renderArchiveContent();
+          }, 3500);
+          renderArchiveContent();
+          showToast("한 번 더 클릭하면 DB에서 영구 삭제됩니다.", "info");
+          return;
+        }
+        if (state.deleteTimerId) clearTimeout(state.deleteTimerId);
+        state.deleteArmedId = null;
+        try {
+          await deleteDbItem(itemId);
+          if (Array.isArray(state.dbItems)) {
+            state.dbItems = state.dbItems.filter((i) => i.id !== itemId);
+          }
+          stopAllPlayers();
+          renderDbStatusUI();
+          renderAll();
+          showToast("항목이 DB에서 삭제되었습니다.", "success");
+        } catch (err) {
+          showToast(
+            err && err.message ? err.message : "삭제 중 오류가 발생했습니다.",
+            "error"
+          );
+        }
       }
 
       // ---------------------------------------------------------------------
@@ -2894,6 +3695,7 @@
         });
 
         // 모달 열기/닫기 버튼
+        dom.openDbModalBtn.addEventListener("click", () => openAddModal("db"));
         dom.openAddModalBtn.addEventListener("click", () => openAddModal("form"));
         dom.footerAddModalBtn.addEventListener("click", () => openAddModal("form"));
         dom.addModalCloseBtn.addEventListener("click", closeAddModal);
@@ -2903,7 +3705,88 @@
 
         // 모달 내부 탭 전환
         dom.modalTabFormBtn.addEventListener("click", () => switchModalTab("form"));
+        dom.modalTabDbBtn.addEventListener("click", () => switchModalTab("db"));
         dom.modalTabManageBtn.addEventListener("click", () => switchModalTab("manage"));
+
+        // DB 연동 & 관리자 로그인 이벤트
+        dom.dbSaveConfigBtn.addEventListener("click", async () => {
+          const url = dom.dbUrlInput.value.trim().replace(/\/+$/, "");
+          const anonKey = dom.dbKeyInput.value.trim();
+          if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) && !safeUrl(url)) {
+            showToast("올바른 Supabase Project URL(https://...)을 입력해 주세요.", "error");
+            return;
+          }
+          if (!anonKey) {
+            showToast("Anon Public Key를 입력해 주세요.", "error");
+            return;
+          }
+          state.dbConfig = { url, anonKey, fromCode: false };
+          try {
+            localStorage.setItem(
+              STORAGE_KEY_DB_CFG,
+              JSON.stringify({ url, anonKey })
+            );
+          } catch (e) {}
+          await fetchDbItems(false);
+        });
+
+        dom.dbDisconnectBtn.addEventListener("click", () => {
+          try {
+            localStorage.removeItem(STORAGE_KEY_DB_CFG);
+          } catch (e) {}
+          persistDbAuth(null);
+          state.dbConfig = loadDbConfig();
+          state.dbItems = null;
+          state.dbError = "";
+          renderDbStatusUI();
+          renderAll();
+          showToast("브라우저 DB 연결이 해제되어 로컬 모드로 전환되었습니다.", "info");
+        });
+
+        dom.dbRefreshBtn.addEventListener("click", () => fetchDbItems(false));
+
+        dom.dbCopyConfigBtn.addEventListener("click", () => {
+          const url = dom.dbUrlInput.value.trim().replace(/\/+$/, "");
+          const key = dom.dbKeyInput.value.trim();
+          const snippet = `const SUPABASE_CONFIG = {\n  url: ${JSON.stringify(
+            url
+          )},\n  anonKey: ${JSON.stringify(key)},\n};`;
+          const ok = copyTextSafely(snippet);
+          showToast(
+            ok
+              ? "SUPABASE_CONFIG 코드가 복사되었습니다! index.html 상단에 붙여넣으세요."
+              : "복사에 실패했습니다.",
+            ok ? "success" : "error"
+          );
+        });
+
+        dom.dbCopySqlBtn.addEventListener("click", () => {
+          const ok = copyTextSafely(SUPABASE_SETUP_SQL);
+          showToast(
+            ok
+              ? "테이블 생성 SQL이 복사되었습니다! Supabase SQL Editor에서 실행하세요."
+              : "복사에 실패했습니다.",
+            ok ? "success" : "error"
+          );
+        });
+
+        dom.dbLoginBtn.addEventListener("click", () => {
+          loginDbAdmin(
+            dom.dbLoginEmail.value.trim(),
+            dom.dbLoginPassword.value
+          );
+        });
+        dom.dbLoginPassword.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            loginDbAdmin(
+              dom.dbLoginEmail.value.trim(),
+              dom.dbLoginPassword.value
+            );
+          }
+        });
+        dom.dbLogoutBtn.addEventListener("click", logoutDbAdmin);
+        dom.dbSeedBtn.addEventListener("click", seedDefaultDataToDb);
 
         // 통합 검색창 입력/지우기
         dom.globalSearchInput.addEventListener("input", (e) => {
@@ -3018,6 +3901,8 @@
             window.scrollTo({ top: 0, behavior: "smooth" });
           } else if (action === "open-lightbox") {
             openLightbox(target.dataset.id);
+          } else if (action === "delete-db-item") {
+            handleDeleteDbItemClick(target.dataset.id);
           } else if (action === "jump-group") {
             const groupEl = document.getElementById(
               `group-${encodeURIComponent(target.dataset.group || "")}`
@@ -3276,10 +4161,15 @@
       // ---------------------------------------------------------------------
       try {
         dom.formDate.value = getTodayISO();
+        dom.dbSqlPre.textContent = SUPABASE_SETUP_SQL;
         renderThemeIcon();
+        renderDbStatusUI();
         bindEvents();
         renderAll();
         refreshIcons();
+        if (isDbConfigured()) {
+          fetchDbItems(true);
+        }
       } catch (bootErr) {
         console.error("텬밤 아카이브 초기화 오류:", bootErr);
         dom.archiveContent.innerHTML = `
