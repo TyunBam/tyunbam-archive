@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>텬밤 아카이브 · 태현 x 범규 기록소</title>
+  <title>텬밤 아카이브 · 태현 x 범규 케미 기록소</title>
 
   <!-- 라이트/다크 모드 초기 깜빡임(FOUC) 방지 스크립트 -->
   <script>
@@ -1535,136 +1535,6 @@ create policy "Admin delete archive"
           image_url: item.imageUrl || "",
           tags: Array.isArray(item.tags) ? item.tags : [],
         };
-      }
-
-      /** 만료된 Supabase 토큰 자동 갱신 */
-      async function ensureFreshToken() {
-        if (!state.dbAuth || !state.dbAuth.access_token) return null;
-        const nowSec = Math.floor(Date.now() / 1000);
-        if (state.dbAuth.expires_at && state.dbAuth.expires_at - 60 > nowSec) {
-          return state.dbAuth.access_token;
-        }
-        if (!state.dbAuth.refresh_token) return state.dbAuth.access_token;
-        try {
-          const headers = {
-            apikey: state.dbConfig.anonKey,
-          };
-          // 레거시 JWT(eyJ...) 키일 때만 Authorization 헤더를 함께 전송 (sb_publishable_ 키는 apikey 헤더만 사용)
-          if (/^eyJ/.test(state.dbConfig.anonKey)) {
-            headers.Authorization = `Bearer ${state.dbConfig.anonKey}`;
-          }
-          const res = await fetch(
-            `${state.dbConfig.url}/rest/v1/archive_items?select=*&order=date.desc,created_at.desc`,
-            { headers }
-          );
-          if (!res.ok) {
-            persistDbAuth(null);
-            return null;
-          }
-          const data = await res.json();
-          const refreshed = {
-            access_token: data.access_token,
-            refresh_token: data.refresh_token,
-            expires_at:
-              Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
-            email: (data.user && data.user.email) || state.dbAuth.email || "",
-          };
-          persistDbAuth(refreshed);
-          return refreshed.access_token;
-        } catch (err) {
-          return state.dbAuth.access_token;
-        }
-      }
-
-      /** Supabase에서 전체 아카이브 불러오기 */
-      async function fetchDbItems(silent) {
-        if (!isDbConfigured()) {
-          state.dbItems = null;
-          state.dbError = "";
-          renderDbStatusUI();
-          return false;
-        }
-        state.dbLoading = true;
-        state.dbError = "";
-        renderDbStatusUI();
-        try {
-          // 신규 Publishable Key(sb_publishable_...)는 JWT가 아니므로 apikey 헤더만 전송
-          const readHeaders = { apikey: state.dbConfig.anonKey };
-          if (!/^sb_publishable_/i.test(state.dbConfig.anonKey)) {
-            readHeaders.Authorization = `Bearer ${state.dbConfig.anonKey}`;
-          }
-          const res = await fetch(
-            `${state.dbConfig.url}/rest/v1/archive_items?select=*&order=date.desc,created_at.desc`,
-            { headers: readHeaders }
-          );
-          if (!res.ok) {
-            const errText = await res.text();
-            throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
-          }
-          const rows = await res.json();
-          state.dbItems = Array.isArray(rows) ? rows.map(dbRowToItem) : [];
-          state.dbLoading = false;
-          renderDbStatusUI();
-          renderAll();
-          if (!silent) {
-            showToast(
-              `Supabase DB에서 ${state.dbItems.length}건의 자료를 불러왔습니다.`,
-              "success"
-            );
-          }
-          return true;
-        } catch (err) {
-          state.dbLoading = false;
-          state.dbError = err && err.message ? err.message : String(err);
-          state.dbItems = null;
-          renderDbStatusUI();
-          if (!silent) {
-            showToast("DB 연결 실패: URL/Key 또는 테이블 생성을 확인해 주세요.", "error");
-          }
-          return false;
-        }
-      }
-
-      /** Supabase DB에 새 항목 저장 (관리자 인증 필요) */
-      async function insertDbItem(item) {
-        const token = await ensureFreshToken();
-        if (!token) {
-          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
-        }
-        const res = await fetch(`${state.dbConfig.url}/rest/v1/archive_items`, {
-          method: "POST",
-          headers: {
-            apikey: state.dbConfig.anonKey,
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-            Prefer: "return=representation",
-          },
-          body: JSON.stringify(itemToDbRow(item)),
-        });
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(`저장 실패 (${res.status}): ${errText.slice(0, 120)}`);
-        }
-        const rows = await res.json();
-        return Array.isArray(rows) && rows[0] ? dbRowToItem(rows[0]) : item;
-      }
-
-      /** Supabase DB에서 항목 삭제 (관리자 인증 필요) */
-      async function deleteDbItem(itemId) {
-        const token = await ensureFreshToken();
-        if (!token) {
-          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
-        }
-        const res = await fetch(
-          `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
-      /** Supabase 공용 읽기 요청 헤더 생성 (sb_publishable_ 및 legacy JWT 키 모두 지원) */
-      function buildPublicHeaders() {
-        const key = state.dbConfig.anonKey;
-        const headers = { apikey: key };
-        if (key && key.startsWith("eyJ")) {
-          headers.Authorization = `Bearer ${key}`;
-        }
-        return headers;
       }
 
       /** Supabase URL 정규화 (실수로 /rest/v1 등을 붙여넣어도 도메인만 깔끔히 추출) */
