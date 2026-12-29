@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>텬밤 아카이브 · 태현 x 범규 케미 기록소</title>
+  <title>텬밤 아카이브 · 태현 x 범규 기록소</title>
 
   <!-- 라이트/다크 모드 초기 깜빡임(FOUC) 방지 스크립트 -->
   <script>
@@ -1000,7 +1000,8 @@
               </button>
             </div>
             <p class="text-[11px] text-slate-500 dark:text-[#94A0B2] leading-relaxed">
-              Supabase 상단 <strong>Connect</strong> 또는 <strong>Project Settings → API Keys</strong>에서 Project URL과 <code>Publishable key</code>(<code>sb_publishable_...</code> 또는 <code>eyJhbGci...</code>)를 복사해 입력하세요.
+              Supabase 대시보드 → <strong>Project Settings → API Keys</strong>(또는 상단 <strong>Connect</strong>)에서 Project URL과 <code>Publishable key</code>(<code>sb_publishable_...</code>)를 복사해 입력하세요.
+              <strong class="text-rose-600 dark:text-rose-400">Secret key(<code>sb_secret_...</code>)는 브라우저에서 차단됩니다.</strong>
               모든 방문자에게 적용하려면 <strong>[코드용 설정 복사]</strong> 후 <code>index.html</code> 상단의 <code>SUPABASE_CONFIG</code>에 붙여넣어 배포하세요.
             </p>
             <div class="space-y-2">
@@ -1013,7 +1014,7 @@
               <input
                 id="db-key-input"
                 type="text"
-                placeholder="Publishable / Anon Key (sb_publishable_... 또는 eyJhbGci...)"
+                placeholder="Publishable Key (sb_publishable_... 또는 anon public eyJ...)"
                 class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
               />
             </div>
@@ -1464,6 +1465,33 @@ create policy "Admin delete archive"
         return Boolean(isDbConfigured() && state.dbAuth && state.dbAuth.access_token);
       }
 
+      /** 브라우저 사용이 금지된 Secret / service_role 키 오입력 감지 */
+      function isSecretSupabaseKey(key) {
+        if (!key) return false;
+        if (/^sb_secret_/i.test(key)) return true;
+        if (/^eyJ/i.test(key)) {
+          try {
+            const seg = key.split(".")[1];
+            if (seg) {
+              const payload = JSON.parse(
+                atob(seg.replace(/-/g, "+").replace(/_/g, "/"))
+              );
+              if (payload && payload.role === "service_role") return true;
+            }
+          } catch (e) {}
+        }
+        return false;
+      }
+
+      /** 신형(sb_publishable_)과 구형(eyJ...) 키 모두 호환되는 공개 조회 헤더 */
+      function buildPublicReadHeaders(anonKey) {
+        const headers = { apikey: anonKey };
+        if (/^eyJ/i.test(anonKey)) {
+          headers.Authorization = `Bearer ${anonKey}`;
+        }
+        return headers;
+      }
+
       /** DB 레코드(snake_case) -> 앱 아이템(camelCase) 변환 */
       function dbRowToItem(row) {
         return {
@@ -1650,6 +1678,47 @@ create policy "Admin delete archive"
         }
       }
 
+      /** 만료된 Supabase 토큰 자동 갱신 */
+      async function ensureFreshToken() {
+        if (!state.dbAuth || !state.dbAuth.access_token) return null;
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (state.dbAuth.expires_at && state.dbAuth.expires_at - 60 > nowSec) {
+          return state.dbAuth.access_token;
+        }
+        if (!state.dbAuth.refresh_token) return state.dbAuth.access_token;
+        try {
+          const res = await fetch(
+            `${state.dbConfig.url}/auth/v1/token?grant_type=refresh_token`,
+            {
+              method: "POST",
+              headers: {
+                apikey: state.dbConfig.anonKey,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                refresh_token: state.dbAuth.refresh_token,
+              }),
+            }
+          );
+          if (!res.ok) {
+            persistDbAuth(null);
+            return null;
+          }
+          const data = await res.json();
+          const refreshed = {
+            access_token: data.access_token,
+            refresh_token: data.refresh_token,
+            expires_at:
+              Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
+            email: (data.user && data.user.email) || state.dbAuth.email || "",
+          };
+          persistDbAuth(refreshed);
+          return refreshed.access_token;
+        } catch (err) {
+          return state.dbAuth.access_token;
+        }
+      }
+
       /** Supabase에서 전체 아카이브 불러오기 */
       async function fetchDbItems(silent) {
         if (!isDbConfigured()) {
@@ -1665,14 +1734,120 @@ create policy "Admin delete archive"
           const res = await fetch(
             `${state.dbConfig.url}/rest/v1/archive_items?select=*&order=date.desc,created_at.desc`,
             {
-              headers: buildPublicHeaders(),
+              headers: buildPublicReadHeaders(state.dbConfig.anonKey),
             }
           );
-          const data = await res.json();
-          if (!res.ok || !data.access_token) {
-            throw new Error(
-              data.error_description || data.msg || "이메일 또는 비밀번호를 확인해 주세요."
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+          }
+          const rows = await res.json();
+          state.dbItems = Array.isArray(rows) ? rows.map(dbRowToItem) : [];
+          state.dbLoading = false;
+          renderDbStatusUI();
+          renderAll();
+          if (!silent) {
+            showToast(
+              `Supabase DB에서 ${state.dbItems.length}건의 자료를 불러왔습니다.`,
+              "success"
             );
+          }
+          return true;
+        } catch (err) {
+          state.dbLoading = false;
+          state.dbError = err && err.message ? err.message : String(err);
+          state.dbItems = null;
+          renderDbStatusUI();
+          if (!silent) {
+            showToast(
+              "DB 연결 실패: URL/Key 또는 테이블 생성을 확인해 주세요.",
+              "error"
+            );
+          }
+          return false;
+        }
+      }
+
+      /** Supabase DB에 새 항목 저장 (관리자 인증 필요) */
+      async function insertDbItem(item) {
+        const token = await ensureFreshToken();
+        if (!token) {
+          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        const res = await fetch(`${state.dbConfig.url}/rest/v1/archive_items`, {
+          method: "POST",
+          headers: {
+            apikey: state.dbConfig.anonKey,
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify(itemToDbRow(item)),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`저장 실패 (${res.status}): ${errText.slice(0, 120)}`);
+        }
+        const rows = await res.json();
+        return Array.isArray(rows) && rows[0] ? dbRowToItem(rows[0]) : item;
+      }
+
+      /** Supabase DB에서 항목 삭제 (관리자 인증 필요) */
+      async function deleteDbItem(itemId) {
+        const token = await ensureFreshToken();
+        if (!token) {
+          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        const res = await fetch(
+          `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
+            itemId
+          )}`,
+          {
+            method: "DELETE",
+            headers: {
+              apikey: state.dbConfig.anonKey,
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`삭제 실패 (${res.status}): ${errText.slice(0, 120)}`);
+        }
+        return true;
+      }
+
+      /** Supabase 1인 관리자 로그인 */
+      async function loginDbAdmin(email, password) {
+        if (!isDbConfigured()) {
+          showToast("먼저 1단계에서 Supabase URL과 Key를 연결해 주세요.", "error");
+          return;
+        }
+        if (!email || !password) {
+          showToast("관리자 이메일과 비밀번호를 모두 입력해 주세요.", "error");
+          return;
+        }
+        dom.dbLoginBtn.disabled = true;
+        try {
+          const res = await fetch(
+            `${state.dbConfig.url}/auth/v1/token?grant_type=password`,
+            {
+              method: "POST",
+              headers: {
+                apikey: state.dbConfig.anonKey,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ email, password }),
+            }
+          );
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.access_token) {
+            const msg =
+              data.error_description ||
+              data.msg ||
+              data.message ||
+              `로그인 실패 (${res.status})`;
+            throw new Error(msg);
           }
           persistDbAuth({
             access_token: data.access_token,
@@ -1683,11 +1858,15 @@ create policy "Admin delete archive"
           });
           dom.dbLoginPassword.value = "";
           renderDbStatusUI();
-          renderAll();
-          showToast("관리자 로그인 완료! 이제 자료를 DB에 바로 저장할 수 있습니다.", "success");
+          if (!Array.isArray(state.dbItems)) {
+            await fetchDbItems(true);
+          } else {
+            renderAll();
+          }
+          showToast("관리자 로그인되었습니다! 이제 DB에 자료를 추가·삭제할 수 있습니다.", "success");
         } catch (err) {
           showToast(
-            err && err.message ? err.message : "로그인에 실패했습니다.",
+            err && err.message ? err.message : "관리자 로그인에 실패했습니다.",
             "error"
           );
         } finally {
@@ -1695,36 +1874,41 @@ create policy "Admin delete archive"
         }
       }
 
-      /** 관리자 로그아웃 */
-      async function logoutDbAdmin() {
-        const token = state.dbAuth && state.dbAuth.access_token;
+      /** Supabase 관리자 로그아웃 */
+      function logoutDbAdmin() {
         persistDbAuth(null);
+        state.deleteArmedId = null;
         renderDbStatusUI();
         renderAll();
         showToast("관리자 로그아웃되었습니다.", "info");
-        if (isDbConfigured() && token) {
-          try {
-            await fetch(`${state.dbConfig.url}/auth/v1/logout`, {
-              method: "POST",
-              headers: {
-                apikey: state.dbConfig.anonKey,
-                Authorization: `Bearer ${token}`,
-              },
-            });
-          } catch (err) {}
-        }
       }
 
-      /** 기본 샘플 데이터를 Supabase DB로 일괄 업로드 (Upsert) */
+      /** 기본 샘플(+임시) 데이터를 Supabase DB로 일괄 업로드 */
       async function seedDefaultDataToDb() {
         if (!isAdminLoggedIn()) {
           showToast("먼저 관리자 로그인을 해주세요.", "error");
           return;
         }
+        const token = await ensureFreshToken();
+        if (!token) {
+          showToast("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.", "error");
+          return;
+        }
+        const combined = BASE_DATA.concat(state.customItems);
+        const seen = new Set();
+        const payload = [];
+        combined.forEach((item) => {
+          if (item && item.id && !seen.has(item.id)) {
+            seen.add(item.id);
+            payload.push(itemToDbRow(item));
+          }
+        });
+        if (payload.length === 0) {
+          showToast("업로드할 기본 데이터가 없습니다.", "info");
+          return;
+        }
         dom.dbSeedBtn.disabled = true;
         try {
-          const token = await ensureFreshToken();
-          const payload = BASE_DATA.map(itemToDbRow);
           const res = await fetch(
             `${state.dbConfig.url}/rest/v1/archive_items?on_conflict=id`,
             {
@@ -1733,7 +1917,7 @@ create policy "Admin delete archive"
                 apikey: state.dbConfig.anonKey,
                 Authorization: `Bearer ${token}`,
                 "Content-Type": "application/json",
-                Prefer: "resolution=merge-duplicates",
+                Prefer: "resolution=merge-duplicates,return=minimal",
               },
               body: JSON.stringify(payload),
             }
@@ -3789,14 +3973,16 @@ create policy "Admin delete archive"
             return;
           }
           if (!anonKey) {
-            showToast("Publishable Key (또는 Anon Key)를 입력해 주세요.", "error");
+            showToast("Publishable Key(또는 Anon Public Key)를 입력해 주세요.", "error");
             return;
           }
-          if (/^sb_secret_/i.test(anonKey)) {
-            showToast("Secret Key는 보안상 사용 금지입니다. Publishable Key를 입력해 주세요.", "error");
+          if (isSecretSupabaseKey(anonKey)) {
+            showToast(
+              "Secret 키(sb_secret_...)는 브라우저에서 사용할 수 없습니다! 바로 위의 Publishable 키(sb_publishable_...)를 넣어주세요.",
+              "error"
+            );
             return;
           }
-          dom.dbUrlInput.value = url;
           state.dbConfig = { url, anonKey, fromCode: false };
           try {
             localStorage.setItem(
