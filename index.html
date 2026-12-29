@@ -169,7 +169,7 @@
      */
     const SUPABASE_CONFIG = {
       url: "", // 예: "https://xxxxxxxxxxxx.supabase.co"
-      anonKey: "", // 예: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      anonKey: "", // 예: "sb_publishable_..." 또는 "eyJhbGci..."
     };
 
     /**
@@ -1000,7 +1000,7 @@
               </button>
             </div>
             <p class="text-[11px] text-slate-500 dark:text-[#94A0B2] leading-relaxed">
-              Supabase 대시보드 → <strong>Project Settings → API</strong>에서 Project URL과 <code>anon public</code> 키를 복사해 입력하세요.
+              Supabase 상단 <strong>Connect</strong> 또는 <strong>Project Settings → API Keys</strong>에서 Project URL과 <code>Publishable key</code>(<code>sb_publishable_...</code> 또는 <code>eyJhbGci...</code>)를 복사해 입력하세요.
               모든 방문자에게 적용하려면 <strong>[코드용 설정 복사]</strong> 후 <code>index.html</code> 상단의 <code>SUPABASE_CONFIG</code>에 붙여넣어 배포하세요.
             </p>
             <div class="space-y-2">
@@ -1013,7 +1013,7 @@
               <input
                 id="db-key-input"
                 type="text"
-                placeholder="Anon Public Key (eyJhbGci...)"
+                placeholder="Publishable / Anon Key (sb_publishable_... 또는 eyJhbGci...)"
                 class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
               />
             </div>
@@ -1518,16 +1518,16 @@ create policy "Admin delete archive"
         }
         if (!state.dbAuth.refresh_token) return state.dbAuth.access_token;
         try {
+          const headers = {
+            apikey: state.dbConfig.anonKey,
+          };
+          // 레거시 JWT(eyJ...) 키일 때만 Authorization 헤더를 함께 전송 (sb_publishable_ 키는 apikey 헤더만 사용)
+          if (/^eyJ/.test(state.dbConfig.anonKey)) {
+            headers.Authorization = `Bearer ${state.dbConfig.anonKey}`;
+          }
           const res = await fetch(
-            `${state.dbConfig.url}/auth/v1/token?grant_type=refresh_token`,
-            {
-              method: "POST",
-              headers: {
-                apikey: state.dbConfig.anonKey,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({ refresh_token: state.dbAuth.refresh_token }),
-            }
+            `${state.dbConfig.url}/rest/v1/archive_items?select=*&order=date.desc,created_at.desc`,
+            { headers }
           );
           if (!res.ok) {
             persistDbAuth(null);
@@ -1560,14 +1560,14 @@ create policy "Admin delete archive"
         state.dbError = "";
         renderDbStatusUI();
         try {
+          // 신규 Publishable Key(sb_publishable_...)는 JWT가 아니므로 apikey 헤더만 전송
+          const readHeaders = { apikey: state.dbConfig.anonKey };
+          if (!/^sb_publishable_/i.test(state.dbConfig.anonKey)) {
+            readHeaders.Authorization = `Bearer ${state.dbConfig.anonKey}`;
+          }
           const res = await fetch(
             `${state.dbConfig.url}/rest/v1/archive_items?select=*&order=date.desc,created_at.desc`,
-            {
-              headers: {
-                apikey: state.dbConfig.anonKey,
-                Authorization: `Bearer ${state.dbConfig.anonKey}`,
-              },
-            }
+            { headers: readHeaders }
           );
           if (!res.ok) {
             const errText = await res.text();
@@ -1629,43 +1629,43 @@ create policy "Admin delete archive"
         }
         const res = await fetch(
           `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
-            itemId
-          )}`,
-          {
-            method: "DELETE",
-            headers: {
-              apikey: state.dbConfig.anonKey,
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(`삭제 실패 (${res.status}): ${errText.slice(0, 120)}`);
+      /** Supabase 공용 읽기 요청 헤더 생성 (sb_publishable_ 및 legacy JWT 키 모두 지원) */
+      function buildPublicHeaders() {
+        const key = state.dbConfig.anonKey;
+        const headers = { apikey: key };
+        if (key && key.startsWith("eyJ")) {
+          headers.Authorization = `Bearer ${key}`;
+        }
+        return headers;
+      }
+
+      /** Supabase URL 정규화 (실수로 /rest/v1 등을 붙여넣어도 도메인만 깔끔히 추출) */
+      function normalizeSupabaseUrl(rawUrl) {
+        const trimmed = String(rawUrl || "").trim();
+        try {
+          const parsed = new URL(trimmed);
+          return `${parsed.protocol}//${parsed.host}`;
+        } catch (err) {
+          return trimmed.replace(/\/+$/, "");
         }
       }
 
-      /** 관리자 이메일/비밀번호 로그인 */
-      async function loginDbAdmin(email, password) {
+      /** Supabase에서 전체 아카이브 불러오기 */
+      async function fetchDbItems(silent) {
         if (!isDbConfigured()) {
-          showToast("먼저 1단계에서 Supabase URL과 Anon Key를 연결해 주세요.", "error");
-          return;
+          state.dbItems = null;
+          state.dbError = "";
+          renderDbStatusUI();
+          return false;
         }
-        if (!email || !password) {
-          showToast("관리자 이메일과 비밀번호를 모두 입력해 주세요.", "error");
-          return;
-        }
-        dom.dbLoginBtn.disabled = true;
+        state.dbLoading = true;
+        state.dbError = "";
+        renderDbStatusUI();
         try {
           const res = await fetch(
-            `${state.dbConfig.url}/auth/v1/token?grant_type=password`,
+            `${state.dbConfig.url}/rest/v1/archive_items?select=*&order=date.desc,created_at.desc`,
             {
-              method: "POST",
-              headers: {
-                apikey: state.dbConfig.anonKey,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({ email, password }),
+              headers: buildPublicHeaders(),
             }
           );
           const data = await res.json();
@@ -3782,16 +3782,21 @@ create policy "Admin delete archive"
 
         // DB 연동 & 관리자 로그인 이벤트
         dom.dbSaveConfigBtn.addEventListener("click", async () => {
-          const url = dom.dbUrlInput.value.trim().replace(/\/+$/, "");
+          const url = normalizeSupabaseUrl(dom.dbUrlInput.value);
           const anonKey = dom.dbKeyInput.value.trim();
           if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) && !safeUrl(url)) {
             showToast("올바른 Supabase Project URL(https://...)을 입력해 주세요.", "error");
             return;
           }
           if (!anonKey) {
-            showToast("Anon Public Key를 입력해 주세요.", "error");
+            showToast("Publishable Key (또는 Anon Key)를 입력해 주세요.", "error");
             return;
           }
+          if (/^sb_secret_/i.test(anonKey)) {
+            showToast("Secret Key는 보안상 사용 금지입니다. Publishable Key를 입력해 주세요.", "error");
+            return;
+          }
+          dom.dbUrlInput.value = url;
           state.dbConfig = { url, anonKey, fromCode: false };
           try {
             localStorage.setItem(
