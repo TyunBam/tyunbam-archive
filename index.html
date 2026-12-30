@@ -148,6 +148,11 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
+    .twitter-embed-mount .twitter-tweet,
+    .twitter-embed-mount .twitter-tweet-rendered {
+      margin: 0 auto !important;
+      max-width: 100% !important;
+    }
   </style>
 </head>
 
@@ -1585,6 +1590,8 @@ create policy "Admin delete archive"
       const ogInFlight = new Set();
       let secretTapCount = 0;
       let secretTapTimer = null;
+      let twitterWidgetsPromise = null;
+      let twitterEmbedObserver = null;
 
       // ---------------------------------------------------------------------
       // 3. 핵심 유틸리티 및 Supabase DB 연동 함수
@@ -1869,6 +1876,216 @@ create policy "Admin delete archive"
           if (m && m[1]) return m[1];
         }
         return "";
+      }
+
+      /** 트위터/X 게시글 URL(x.com, twitter.com)에서 트윗 숫자 ID 추출 */
+      function extractTweetId(url) {
+        const s = String(url || "").trim();
+        if (!s) return "";
+        const m = s.match(
+          /(?:twitter\.com|x\.com)\/(?:[^/\s]+\/status|i\/web\/status|i\/status|statuses)\/(\d{5,25})/i
+        );
+        return m && m[1] ? m[1] : "";
+      }
+
+      /** X(트위터) 공식 임베드 스크립트(platform.twitter.com/widgets.js) 지연 로드 */
+      function ensureTwitterWidgets() {
+        if (
+          window.twttr &&
+          window.twttr.widgets &&
+          typeof window.twttr.widgets.createTweet === "function"
+        ) {
+          return Promise.resolve(window.twttr);
+        }
+        if (twitterWidgetsPromise) return twitterWidgetsPromise;
+
+        twitterWidgetsPromise = new Promise((resolve, reject) => {
+          let settled = false;
+          const finish = (fn, val) => {
+            if (settled) return;
+            settled = true;
+            fn(val);
+          };
+
+          const timer = setTimeout(() => {
+            twitterWidgetsPromise = null;
+            finish(reject, new Error("twitter_widgets_timeout"));
+          }, 9000);
+
+          const onReady = () => {
+            if (
+              window.twttr &&
+              window.twttr.widgets &&
+              typeof window.twttr.widgets.createTweet === "function"
+            ) {
+              clearTimeout(timer);
+              finish(resolve, window.twttr);
+              return true;
+            }
+            return false;
+          };
+
+          if (onReady()) return;
+
+          if (!document.getElementById("twitter-wjs")) {
+            const script = document.createElement("script");
+            script.id = "twitter-wjs";
+            script.src = "https://platform.twitter.com/widgets.js";
+            script.async = true;
+            script.charset = "utf-8";
+            script.onload = () => {
+              if (onReady()) return;
+              if (window.twttr && typeof window.twttr.ready === "function") {
+                window.twttr.ready(() => onReady());
+              }
+            };
+            script.onerror = () => {
+              clearTimeout(timer);
+              twitterWidgetsPromise = null;
+              finish(reject, new Error("twitter_widgets_blocked"));
+            };
+            document.head.appendChild(script);
+          }
+
+          const poll = setInterval(() => {
+            if (settled) {
+              clearInterval(poll);
+              return;
+            }
+            if (onReady()) {
+              clearInterval(poll);
+            }
+          }, 150);
+        });
+
+        return twitterWidgetsPromise;
+      }
+
+      /** 임베드 불가(비공개·삭제·브라우저 차단) 시 깔끔한 바로가기 박스로 대체 */
+      function showTwitterEmbedFallback(slot, reasonText) {
+        if (!slot) return;
+        const safeTw = safeUrl(slot.dataset.twitterUrl);
+        const loadingEl = slot.querySelector("[data-tw-loading]");
+        const mountEl = slot.querySelector("[data-tw-mount]");
+        if (loadingEl) loadingEl.classList.add("hidden");
+        if (mountEl) {
+          mountEl.innerHTML = `
+            <a
+              href="${escapeHtml(safeTw)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-fuchsia-50/70 hover:bg-fuchsia-100/70 dark:bg-fuchsia-950/30 dark:hover:bg-fuchsia-950/50 border border-fuchsia-200/80 dark:border-fuchsia-800/50 transition group"
+            >
+              <div class="min-w-0 flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 inline-flex items-center justify-center text-xs font-bold shrink-0">
+                  𝕏
+                </span>
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-900 dark:text-[#F1F5F9] group-hover:text-fuchsia-700 dark:group-hover:text-fuchsia-300 transition">
+                    트위터(X)에서 바로 보기
+                  </p>
+                  <p class="text-[11px] text-slate-500 dark:text-[#94A0B2] truncate">
+                    ${escapeHtml(reasonText || "임베드가 제한된 트윗입니다.")}
+                  </p>
+                </div>
+              </div>
+              <i data-lucide="external-link" class="w-4 h-4 text-fuchsia-600 dark:text-fuchsia-400 shrink-0"></i>
+            </a>`;
+          refreshIcons(mountEl);
+        }
+        slot.dataset.embedState = "fallback";
+      }
+
+      /** 단일 에딧 카드 슬롯에 공식 X 임베드 마운트 (라이트/다크 테마 자동 일치) */
+      function mountSingleTwitterEmbed(slot) {
+        if (
+          !slot ||
+          slot.dataset.embedState === "loading" ||
+          slot.dataset.embedState === "done"
+        ) {
+          return;
+        }
+        const tweetId = slot.dataset.twitterEmbedId;
+        if (!tweetId) return;
+        const mountEl = slot.querySelector("[data-tw-mount]");
+        const loadingEl = slot.querySelector("[data-tw-loading]");
+        if (!mountEl) return;
+
+        slot.dataset.embedState = "loading";
+        const isDark = document.documentElement.classList.contains("dark");
+
+        ensureTwitterWidgets()
+          .then((twttr) => {
+            if (!document.body.contains(slot)) return null;
+            mountEl.innerHTML = "";
+            return twttr.widgets.createTweet(tweetId, mountEl, {
+              theme: isDark ? "dark" : "light",
+              align: "center",
+              dnt: true,
+              lang: "ko",
+            });
+          })
+          .then((iframeEl) => {
+            if (!document.body.contains(slot)) return;
+            if (iframeEl) {
+              if (loadingEl) loadingEl.classList.add("hidden");
+              slot.dataset.embedState = "done";
+            } else {
+              showTwitterEmbedFallback(
+                slot,
+                "비공개 계정, 삭제되었거나 임베드가 제한된 트윗입니다."
+              );
+            }
+          })
+          .catch(() => {
+            if (!document.body.contains(slot)) return;
+            showTwitterEmbedFallback(
+              slot,
+              "브라우저 추적 방지 또는 네트워크 제한으로 임베드를 불러오지 못했습니다."
+            );
+          });
+      }
+
+      /** 화면에 보이는 에딧 카드의 트위터(X) 임베드 지연 로드 */
+      function hydrateTwitterEmbeds(forceReload) {
+        if (twitterEmbedObserver) {
+          twitterEmbedObserver.disconnect();
+          twitterEmbedObserver = null;
+        }
+        const slots = dom.archiveContent.querySelectorAll("[data-twitter-embed-id]");
+        if (!slots || slots.length === 0) return;
+
+        if (forceReload) {
+          slots.forEach((slot) => {
+            slot.dataset.embedState = "";
+            const loadingEl = slot.querySelector("[data-tw-loading]");
+            const mountEl = slot.querySelector("[data-tw-mount]");
+            if (loadingEl) loadingEl.classList.remove("hidden");
+            if (mountEl) mountEl.innerHTML = "";
+          });
+        }
+
+        if ("IntersectionObserver" in window) {
+          twitterEmbedObserver = new IntersectionObserver(
+            (entries) => {
+              entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                  const target = entry.target;
+                  if (twitterEmbedObserver) twitterEmbedObserver.unobserve(target);
+                  mountSingleTwitterEmbed(target);
+                }
+              });
+            },
+            { rootMargin: "320px 0px" }
+          );
+          slots.forEach((slot) => {
+            if (slot.dataset.embedState !== "done") {
+              twitterEmbedObserver.observe(slot);
+            }
+          });
+        } else {
+          slots.forEach((slot) => mountSingleTwitterEmbed(slot));
+        }
       }
 
       /** localStorage 임시 자료 불러오기 */
@@ -3542,30 +3759,59 @@ create policy "Admin delete archive"
           : "";
 
         // 에딧 카테고리 전용 트위터(X) 바로가기 카드 박스
+        const editTweetId =
+          item.category === "에딧" ? extractTweetId(safeTw) : "";
         const editTwitterBoxHtml =
           item.category === "에딧" && safeTw
-            ? `
-              <a
-                href="${escapeHtml(safeTw)}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="mt-3 flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-fuchsia-50/70 hover:bg-fuchsia-100/70 dark:bg-fuchsia-950/30 dark:hover:bg-fuchsia-950/50 border border-fuchsia-200/80 dark:border-fuchsia-800/50 transition group"
-              >
-                <div class="min-w-0 flex items-center gap-2.5">
-                  <span class="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 inline-flex items-center justify-center text-xs font-bold shrink-0">
-                    𝕏
-                  </span>
-                  <div class="min-w-0">
-                    <p class="text-xs font-bold text-slate-900 dark:text-[#F1F5F9] group-hover:text-fuchsia-700 dark:group-hover:text-fuchsia-300 transition">
-                      트위터(X)에서 에딧 보기
-                    </p>
-                    <p class="text-[11px] font-mono text-slate-500 dark:text-[#94A0B2] truncate">
-                      ${escapeHtml(safeTw)}
-                    </p>
+            ? editTweetId
+              ? `
+                <div
+                  class="mt-3"
+                  data-twitter-embed-id="${escapeHtml(editTweetId)}"
+                  data-twitter-url="${escapeHtml(safeTw)}"
+                >
+                  <div
+                    data-tw-loading
+                    class="rounded-xl border border-borderline-light dark:border-borderline-dark bg-subtle-light/60 dark:bg-subtle-dark/60 px-4 py-6 flex flex-col items-center justify-center gap-2 text-xs text-slate-500 dark:text-[#94A0B2]"
+                  >
+                    <div class="w-5 h-5 rounded-full border-2 border-fuchsia-400/40 border-t-fuchsia-500 animate-spin"></div>
+                    <span>트위터(X) 임베드 불러오는 중...</span>
                   </div>
-                </div>
-                <i data-lucide="external-link" class="w-4 h-4 text-fuchsia-600 dark:text-fuchsia-400 shrink-0"></i>
-              </a>`
+                  <div data-tw-mount class="twitter-embed-mount w-full overflow-hidden"></div>
+                  <div class="mt-1.5 flex items-center justify-between gap-2 px-0.5">
+                    <a
+                      href="${escapeHtml(safeTw)}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-[11px] text-slate-500 dark:text-[#94A0B2] hover:text-fuchsia-600 dark:hover:text-fuchsia-400 inline-flex items-center gap-1 transition"
+                    >
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                      트위터(X) 원본 새 탭에서 열기
+                    </a>
+                  </div>
+                </div>`
+              : `
+                <a
+                  href="${escapeHtml(safeTw)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="mt-3 flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-fuchsia-50/70 hover:bg-fuchsia-100/70 dark:bg-fuchsia-950/30 dark:hover:bg-fuchsia-950/50 border border-fuchsia-200/80 dark:border-fuchsia-800/50 transition group"
+                >
+                  <div class="min-w-0 flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 inline-flex items-center justify-center text-xs font-bold shrink-0">
+                      𝕏
+                    </span>
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-slate-900 dark:text-[#F1F5F9] group-hover:text-fuchsia-700 dark:group-hover:text-fuchsia-300 transition">
+                        트위터(X)에서 에딧 보기
+                      </p>
+                      <p class="text-[11px] font-mono text-slate-500 dark:text-[#94A0B2] truncate">
+                        ${escapeHtml(safeTw)}
+                      </p>
+                    </div>
+                  </div>
+                  <i data-lucide="external-link" class="w-4 h-4 text-fuchsia-600 dark:text-fuchsia-400 shrink-0"></i>
+                </a>`
             : "";
 
         return `
@@ -3664,7 +3910,7 @@ create policy "Admin delete archive"
             <div class="mt-auto pt-3.5 flex flex-wrap items-center justify-between gap-2.5">
               ${buildTagsHtml(item.tags, query)}
               ${
-                safeWev || safeTw || safeOther
+                safeWev || (safeTw && item.category !== "에딧") || safeOther
                   ? `<div class="flex flex-wrap items-center gap-1.5">
                       ${
                         safeWev
@@ -3684,7 +3930,7 @@ create policy "Admin delete archive"
                           : ""
                       }
                       ${
-                        safeTw
+                        safeTw && item.category !== "에딧"
                           ? `<a
                               href="${escapeHtml(safeTw)}"
                               target="_blank"
@@ -4314,6 +4560,7 @@ create policy "Admin delete archive"
             ${sectionsHtml}`;
           refreshIcons(dom.archiveContent);
           hydrateWeverseThumbnails();
+          hydrateTwitterEmbeds();
           return;
         }
 
@@ -4374,6 +4621,7 @@ create policy "Admin delete archive"
             .join("");
           refreshIcons(dom.archiveContent);
           hydrateWeverseThumbnails();
+          hydrateTwitterEmbeds();
           return;
         }
 
@@ -4396,6 +4644,7 @@ create policy "Admin delete archive"
           .join("")}</div>`;
         refreshIcons(dom.archiveContent);
         hydrateWeverseThumbnails();
+        hydrateTwitterEmbeds();
       }
 
       function renderAll() {
@@ -4563,7 +4812,7 @@ create policy "Admin delete archive"
         }
         if (dom.formTwitterLabel) {
           dom.formTwitterLabel.textContent = isEditCat
-            ? "트위터(X) 링크 *"
+            ? "트위터(X) 링크 * (카드에 바로 임베드 재생)"
             : "트위터(X) 링크";
         }
         if (dom.formContentLabel) {
@@ -5172,6 +5421,7 @@ create policy "Admin delete archive"
             localStorage.setItem(STORAGE_KEY_THEME, isDark ? "dark" : "light");
           } catch (e) {}
           renderThemeIcon();
+          hydrateTwitterEmbeds(true);
         });
 
         // 로고 클릭 (홈 & 검색 초기화)
