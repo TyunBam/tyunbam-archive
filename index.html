@@ -1453,6 +1453,503 @@ create policy "Admin delete archive"
       // 3. 순수 유틸리티 & Supabase 연동 헬퍼
       // ---------------------------------------------------------------------
 
+      /** XSS 방지용 HTML 이스케이프 */
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      /** 검색어 하이라이트 처리 */
+      function highlightText(text, rawQuery) {
+        const safeText = escapeHtml(text);
+        const q = String(rawQuery || "")
+          .trim()
+          .replace(/^#/, "");
+        if (!q) return safeText;
+        const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        try {
+          const re = new RegExp(`(${escapedQ})`, "gi");
+          return safeText.replace(re, '<mark class="search-mark">$1</mark>');
+        } catch (err) {
+          return safeText;
+        }
+      }
+
+      /** 안전한 http/https URL 검증 */
+      function safeUrl(url) {
+        const s = String(url || "").trim();
+        if (!s) return "";
+        return /^https?:\/\//i.test(s) ? s : "";
+      }
+
+      /** 유튜브 URL(watch?v=, youtu.be/, shorts/, embed/, live/)에서 11자리 영상 ID 추출 */
+      function extractYouTubeId(url) {
+        const s = String(url || "").trim();
+        if (!s) return "";
+        const patterns = [
+          /(?:youtube\.com\/watch\?.*v=)([a-zA-Z0-9_-]{11})/,
+          /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+          /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+          /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
+          /(?:youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/,
+        ];
+        for (let i = 0; i < patterns.length; i++) {
+          const m = s.match(patterns[i]);
+          if (m && m[1]) return m[1];
+        }
+        return "";
+      }
+
+      /** localStorage 임시 자료 불러오기 */
+      function loadCustomItems() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_CUSTOM);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      /** URL ?admin=1 파라미터 또는 세션 기반 관리자 UI 표시 여부 감지 */
+      function detectAdminUiFromUrl() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get("admin") === "1" || params.get("admin") === "true") {
+            sessionStorage.setItem(SESSION_KEY_ADMIN_UI, "1");
+            return true;
+          }
+          if (params.get("admin") === "0") {
+            sessionStorage.removeItem(SESSION_KEY_ADMIN_UI);
+            return false;
+          }
+          return sessionStorage.getItem(SESSION_KEY_ADMIN_UI) === "1";
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function isAdminUiVisible() {
+        if (
+          typeof HIDE_ADMIN_UI_FOR_PUBLIC !== "undefined" &&
+          !HIDE_ADMIN_UI_FOR_PUBLIC
+        ) {
+          return true;
+        }
+        return Boolean(state.adminUiUnlocked || isAdminLoggedIn());
+      }
+
+      /** Supabase Project URL 정규화 */
+      function normalizeSupabaseUrl(raw) {
+        const trimmed = String(raw || "").trim();
+        if (!trimmed) return "";
+        try {
+          const u = new URL(trimmed);
+          return `${u.protocol}//${u.host}`.replace(/\/+$/, "");
+        } catch (err) {
+          return trimmed.replace(/\/+$/, "");
+        }
+      }
+
+      /** 브라우저 노출 금지 키(sb_secret_) 판별 */
+      function isSecretSupabaseKey(key) {
+        return /^sb_secret_/i.test(String(key || "").trim());
+      }
+
+      /** Supabase 설정 로드 (localStorage 우선, 없으면 코드 상단 SUPABASE_CONFIG) */
+      function loadDbConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_DB_CFG);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (
+              parsed &&
+              parsed.url &&
+              parsed.anonKey &&
+              !isSecretSupabaseKey(parsed.anonKey)
+            ) {
+              return {
+                url: normalizeSupabaseUrl(parsed.url),
+                anonKey: String(parsed.anonKey).trim(),
+                fromCode: false,
+              };
+            }
+          }
+        } catch (err) {}
+
+        if (
+          typeof SUPABASE_CONFIG === "object" &&
+          SUPABASE_CONFIG &&
+          SUPABASE_CONFIG.url &&
+          SUPABASE_CONFIG.anonKey &&
+          !isSecretSupabaseKey(SUPABASE_CONFIG.anonKey)
+        ) {
+          return {
+            url: normalizeSupabaseUrl(SUPABASE_CONFIG.url),
+            anonKey: String(SUPABASE_CONFIG.anonKey).trim(),
+            fromCode: true,
+          };
+        }
+        return { url: "", anonKey: "", fromCode: false };
+      }
+
+      function isDbConfigured() {
+        return Boolean(
+          state.dbConfig &&
+            state.dbConfig.url &&
+            state.dbConfig.anonKey &&
+            !isSecretSupabaseKey(state.dbConfig.anonKey)
+        );
+      }
+
+      /** Supabase 관리자 인증 토큰 로드/저장 */
+      function loadDbAuth() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_DB_AUTH);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return parsed && parsed.accessToken ? parsed : null;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function persistDbAuth(authObj) {
+        state.dbAuth = authObj || null;
+        try {
+          if (authObj) {
+            localStorage.setItem(STORAGE_KEY_DB_AUTH, JSON.stringify(authObj));
+          } else {
+            localStorage.removeItem(STORAGE_KEY_DB_AUTH);
+          }
+        } catch (err) {}
+      }
+
+      function isAdminLoggedIn() {
+        return Boolean(state.dbAuth && state.dbAuth.accessToken);
+      }
+
+      /** 신형(sb_publishable_) 및 구형(eyJ...) 키 모두 호환되는 Supabase 요청 헤더 */
+      function buildSupabaseHeaders(userToken, extra) {
+        const headers = Object.assign(
+          { apikey: state.dbConfig.anonKey },
+          extra || {}
+        );
+        if (userToken) {
+          headers.Authorization = `Bearer ${userToken}`;
+        } else if (/^eyJ/i.test(state.dbConfig.anonKey)) {
+          headers.Authorization = `Bearer ${state.dbConfig.anonKey}`;
+        }
+        return headers;
+      }
+
+      /** DB 행(snake_case) -> 앱 항목(camelCase) 변환 */
+      function dbRowToItem(row) {
+        return {
+          id: row.id,
+          category: row.category || "떡밥",
+          date: row.date || "",
+          title: row.title || "",
+          content: row.content || "",
+          source: row.source || "",
+          memberCount: Number(row.member_count) === 3 ? 3 : 2,
+          challenge: row.challenge || "",
+          youtubeUrl: row.youtube_url || "",
+          weverseUrl: row.weverse_url || "",
+          timestamps: Array.isArray(row.timestamps) ? row.timestamps : [],
+          imageUrl: row.image_url || "",
+          tags: Array.isArray(row.tags) ? row.tags : [],
+          _fromDb: true,
+          _isTemp: false,
+        };
+      }
+
+      /** 앱 항목(camelCase) -> DB 행(snake_case) 변환 */
+      function itemToDbRow(item) {
+        return {
+          id: item.id,
+          category: item.category || "떡밥",
+          date: item.date || getTodayISO(),
+          title: item.title || "",
+          content: item.content || "",
+          source: item.source || "",
+          member_count: Number(item.memberCount) === 3 ? 3 : 2,
+          challenge: item.challenge || "",
+          youtube_url: item.youtubeUrl || "",
+          weverse_url: item.weverseUrl || "",
+          timestamps: Array.isArray(item.timestamps) ? item.timestamps : [],
+          image_url: item.imageUrl || "",
+          tags: Array.isArray(item.tags) ? item.tags : [],
+        };
+      }
+
+      /** 액세스 토큰 만료 임박 시 자동 갱신 */
+      async function ensureFreshToken() {
+        if (!state.dbAuth || !state.dbAuth.accessToken) return null;
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (state.dbAuth.expiresAt && state.dbAuth.expiresAt - nowSec > 90) {
+          return state.dbAuth.accessToken;
+        }
+        if (!state.dbAuth.refreshToken) {
+          return state.dbAuth.accessToken;
+        }
+        try {
+          const res = await fetch(
+            `${state.dbConfig.url}/auth/v1/token?grant_type=refresh_token`,
+            {
+              method: "POST",
+              headers: buildSupabaseHeaders(null, {
+                "Content-Type": "application/json",
+              }),
+              body: JSON.stringify({ refresh_token: state.dbAuth.refreshToken }),
+            }
+          );
+          if (!res.ok) {
+            persistDbAuth(null);
+            renderDbStatusUI();
+            return null;
+          }
+          const data = await res.json();
+          const refreshed = {
+            accessToken: data.access_token,
+            refreshToken: data.refresh_token || state.dbAuth.refreshToken,
+            expiresAt:
+              Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
+            email: (data.user && data.user.email) || state.dbAuth.email || "",
+          };
+          persistDbAuth(refreshed);
+          return refreshed.accessToken;
+        } catch (err) {
+          return state.dbAuth.accessToken;
+        }
+      }
+
+      /** Supabase DB 전체 항목 조회 */
+      async function fetchDbItems(silent) {
+        if (!isDbConfigured()) return;
+        state.dbLoading = true;
+        state.dbError = "";
+        renderDbStatusUI();
+        if (!Array.isArray(state.dbItems)) {
+          renderArchiveContent();
+        }
+        try {
+          const res = await fetch(
+            `${state.dbConfig.url}/rest/v1/archive_items?select=*&order=date.desc,created_at.desc`,
+            {
+              method: "GET",
+              headers: buildSupabaseHeaders(null),
+            }
+          );
+          if (!res.ok) {
+            const msg = await res.text().catch(() => "");
+            throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
+          }
+          const rows = await res.json();
+          state.dbItems = Array.isArray(rows) ? rows.map(dbRowToItem) : [];
+          state.dbError = "";
+          if (!silent) {
+            showToast(
+              `Supabase DB에서 ${state.dbItems.length}건을 불러왔습니다.`,
+              "success"
+            );
+          }
+        } catch (err) {
+          state.dbError = err && err.message ? err.message : String(err);
+          if (!silent) {
+            showToast(`DB 연결 실패: ${state.dbError}`, "error");
+          }
+        } finally {
+          state.dbLoading = false;
+          renderDbStatusUI();
+          renderAll();
+        }
+      }
+
+      /** Supabase DB 신규 항목 저장 */
+      async function insertDbItem(item) {
+        if (!isDbConfigured()) throw new Error("Supabase 설정이 없습니다.");
+        const token = await ensureFreshToken();
+        if (!token) {
+          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        const row = itemToDbRow(item);
+        const res = await fetch(`${state.dbConfig.url}/rest/v1/archive_items`, {
+          method: "POST",
+          headers: buildSupabaseHeaders(token, {
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          }),
+          body: JSON.stringify(row),
+        });
+        if (!res.ok) {
+          const msg = await res.text().catch(() => "");
+          throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
+        }
+        const rows = await res.json();
+        return Array.isArray(rows) && rows[0]
+          ? dbRowToItem(rows[0])
+          : Object.assign({}, item, { _fromDb: true, _isTemp: false });
+      }
+
+      /** Supabase DB 기존 항목 수정 (PATCH) */
+      async function updateDbItem(item) {
+        if (!isDbConfigured()) throw new Error("Supabase 설정이 없습니다.");
+        const token = await ensureFreshToken();
+        if (!token) {
+          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        const row = itemToDbRow(item);
+        const res = await fetch(
+          `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
+            item.id
+          )}`,
+          {
+            method: "PATCH",
+            headers: buildSupabaseHeaders(token, {
+              "Content-Type": "application/json",
+              Prefer: "return=representation",
+            }),
+            body: JSON.stringify(row),
+          }
+        );
+        if (!res.ok) {
+          const msg = await res.text().catch(() => "");
+          throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
+        }
+        const rows = await res.json();
+        return Array.isArray(rows) && rows[0]
+          ? dbRowToItem(rows[0])
+          : Object.assign({}, item, { _fromDb: true, _isTemp: false });
+      }
+
+      /** Supabase DB 항목 삭제 */
+      async function deleteDbItem(itemId) {
+        if (!isDbConfigured()) throw new Error("Supabase 설정이 없습니다.");
+        const token = await ensureFreshToken();
+        if (!token) {
+          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        const res = await fetch(
+          `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
+            itemId
+          )}`,
+          {
+            method: "DELETE",
+            headers: buildSupabaseHeaders(token),
+          }
+        );
+        if (!res.ok) {
+          const msg = await res.text().catch(() => "");
+          throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
+        }
+      }
+
+      /** Supabase 관리자 로그인 */
+      async function loginDbAdmin(email, password) {
+        if (!isDbConfigured()) {
+          showToast("먼저 1단계에서 Supabase URL과 Key를 연결해 주세요.", "error");
+          return;
+        }
+        if (!email || !password) {
+          showToast("이메일과 비밀번호를 모두 입력해 주세요.", "error");
+          return;
+        }
+        dom.dbLoginBtn.disabled = true;
+        try {
+          const res = await fetch(
+            `${state.dbConfig.url}/auth/v1/token?grant_type=password`,
+            {
+              method: "POST",
+              headers: buildSupabaseHeaders(null, {
+                "Content-Type": "application/json",
+              }),
+              body: JSON.stringify({ email, password }),
+            }
+          );
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.access_token) {
+            throw new Error(
+              data.error_description ||
+                data.msg ||
+                `로그인 실패 (HTTP ${res.status})`
+            );
+          }
+          persistDbAuth({
+            accessToken: data.access_token,
+            refreshToken: data.refresh_token || "",
+            expiresAt:
+              Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
+            email: (data.user && data.user.email) || email,
+          });
+          dom.dbLoginPassword.value = "";
+          renderDbStatusUI();
+          renderAll();
+          showToast("관리자 로그인되었습니다! 이제 DB에 추가·수정·삭제할 수 있습니다.", "success");
+        } catch (err) {
+          showToast(
+            err && err.message ? err.message : "로그인에 실패했습니다.",
+            "error"
+          );
+        } finally {
+          dom.dbLoginBtn.disabled = false;
+        }
+      }
+
+      /** Supabase 관리자 로그아웃 */
+      function logoutDbAdmin() {
+        persistDbAuth(null);
+        renderDbStatusUI();
+        renderAll();
+        showToast("로그아웃되었습니다.", "info");
+      }
+
+      /** 기본 샘플 및 임시 항목을 DB로 일괄 업로드 (중복 ID 무시) */
+      async function seedDefaultDataToDb() {
+        if (!isDbConfigured() || !isAdminLoggedIn()) {
+          showToast("먼저 DB 연결 및 관리자 로그인을 완료해 주세요.", "error");
+          return;
+        }
+        const token = await ensureFreshToken();
+        if (!token) {
+          showToast("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.", "error");
+          return;
+        }
+        dom.dbSeedBtn.disabled = true;
+        try {
+          const rows = state.customItems.concat(BASE_DATA).map(itemToDbRow);
+          const res = await fetch(
+            `${state.dbConfig.url}/rest/v1/archive_items?on_conflict=id`,
+            {
+              method: "POST",
+              headers: buildSupabaseHeaders(token, {
+                "Content-Type": "application/json",
+                Prefer: "resolution=ignore-duplicates,return=representation",
+              }),
+              body: JSON.stringify(rows),
+            }
+          );
+          if (!res.ok) {
+            const msg = await res.text().catch(() => "");
+            throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
+          }
+          await fetchDbItems(true);
+          showToast("기본 샘플 데이터가 DB에 업로드되었습니다!", "success");
+        } catch (err) {
+          showToast(
+            err && err.message ? err.message : "일괄 업로드에 실패했습니다.",
+            "error"
+          );
+        } finally {
+          dom.dbSeedBtn.disabled = false;
+        }
+      }
+
       /** 위버스 링크 OG 썸네일 로컬 캐시 로드/저장 */
       function loadOgCache() {
         try {
