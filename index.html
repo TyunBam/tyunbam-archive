@@ -168,8 +168,8 @@
      * ======================================================================
      */
     const SUPABASE_CONFIG = {
-      url: "https://kuzcrtrhgbexohlyrail.supabase.co", // 예: "https://xxxxxxxxxxxx.supabase.co"
-      anonKey: "sb_publishable_qSy414aLPNfk5UdwJorRbQ_4xomH3mu", // 예: "sb_publishable_..." 또는 "eyJhbGci..."
+      url: "https://kuzcrtrhgbexohlyrail.supabase.co",
+      anonKey: "sb_publishable_qSy414aLPNfk5UdwJorRbQ_4xomH3mu",
     };
 
     /**
@@ -412,6 +412,9 @@
           <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-[#F1F5F9] truncate leading-tight">
             텬밤 아카이브
           </h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-[#94A0B2] truncate leading-tight mt-0.5">
+            태현 x 범규
+          </p>
         </div>
       </button>
 
@@ -594,7 +597,10 @@
       <div class="text-center sm:text-left leading-relaxed">
         <p class="font-semibold text-slate-700 dark:text-[#CBD5E1]">
           텬밤 아카이브
-        </p>        
+        </p>
+        <p class="mt-0.5">
+          태현과 범규의 순간들을 연도별로 정리하는 팬 아카이브입니다.
+        </p>
       </div>
       <div class="flex items-center gap-3">
         <span id="footer-admin-actions" class="hidden items-center gap-3">
@@ -1675,6 +1681,7 @@ create policy "Admin delete archive"
           state.dbError = err && err.message ? err.message : String(err);
           state.dbItems = null;
           renderDbStatusUI();
+          renderAll();
           if (!silent) {
             showToast(
               "DB 연결 실패: URL/Key 또는 테이블 생성을 확인해 주세요.",
@@ -2106,6 +2113,10 @@ create policy "Admin delete archive"
         // Supabase DB가 정상 연결되어 로드된 경우 DB 데이터를 기준으로 표시
         if (Array.isArray(state.dbItems)) {
           return state.dbItems;
+        }
+        // DB가 설정되어 불러오는 중이거나 일반 방문자 화면에서는 로컬 샘플을 노출하지 않음
+        if (isDbConfigured() || !isAdminUiVisible()) {
+          return [];
         }
         const tempList = state.customItems.map((i) =>
           Object.assign({}, i, { _isTemp: true })
@@ -3037,10 +3048,14 @@ create policy "Admin delete archive"
         // 총 건수 & 임시 추가 배지
         const total = getAllItems().length;
         const tempCount = state.customItems.length;
-        dom.archiveCountSummary.innerHTML = `
+        const isInitialDbLoading =
+          isDbConfigured() && state.dbLoading && !Array.isArray(state.dbItems);
+        dom.archiveCountSummary.innerHTML = isInitialDbLoading
+          ? `<span class="text-slate-400 dark:text-slate-500">불러오는 중...</span>`
+          : `
           <span>총 <strong class="text-slate-700 dark:text-slate-200">${total}</strong>건</span>
           ${
-            tempCount > 0
+            tempCount > 0 && isAdminUiVisible() && !Array.isArray(state.dbItems)
               ? `<button
                   type="button"
                   data-action="open-add-modal"
@@ -3184,6 +3199,54 @@ create policy "Admin delete archive"
       }
 
       function renderArchiveContent() {
+        // (0) DB 초기 로딩 중에는 로컬 샘플 대신 깔끔한 스켈레톤 UI 표시
+        if (isDbConfigured() && state.dbLoading && !Array.isArray(state.dbItems)) {
+          dom.archiveContent.innerHTML = `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+              ${Array.from({ length: 4 })
+                .map(
+                  () => `
+                  <div class="bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark rounded-2xl p-4 sm:p-5 space-y-3 animate-pulse">
+                    <div class="flex items-center justify-between">
+                      <div class="h-5 w-16 rounded-md bg-subtle-light dark:bg-subtle-dark"></div>
+                      <div class="h-4 w-20 rounded bg-subtle-light dark:bg-subtle-dark"></div>
+                    </div>
+                    <div class="h-5 w-3/4 rounded bg-subtle-light dark:bg-subtle-dark"></div>
+                    <div class="space-y-2">
+                      <div class="h-3.5 w-full rounded bg-subtle-light dark:bg-subtle-dark"></div>
+                      <div class="h-3.5 w-5/6 rounded bg-subtle-light dark:bg-subtle-dark"></div>
+                    </div>
+                    <div class="aspect-video w-full rounded-xl bg-subtle-light dark:bg-subtle-dark"></div>
+                  </div>`
+                )
+                .join("")}
+            </div>`;
+          return;
+        }
+
+        // (0-B) DB 연결 오류 시 로컬 샘플 노출 대신 재시도 안내 표시
+        if (isDbConfigured() && state.dbError && !Array.isArray(state.dbItems)) {
+          dom.archiveContent.innerHTML = `
+            <div class="bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark rounded-2xl py-16 px-4 text-center space-y-3">
+              <div class="flex justify-center text-slate-300 dark:text-slate-600">
+                <i data-lucide="wifi-off" class="w-10 h-10"></i>
+              </div>
+              <p class="text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200">
+                아카이브 데이터를 불러오지 못했습니다.
+              </p>
+              <button
+                type="button"
+                data-action="retry-db-load"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-accent-light hover:bg-[#3A536F] dark:bg-accent-dark dark:text-[#0F172A] text-white transition inline-flex items-center gap-1.5"
+              >
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                다시 불러오기
+              </button>
+            </div>`;
+          refreshIcons(dom.archiveContent);
+          return;
+        }
+
         // (1) 통합 검색 모드: 카테고리별 그룹 표시
         if (isGlobalSearching()) {
           const q = state.globalQuery.trim();
@@ -3278,9 +3341,13 @@ create policy "Admin delete archive"
               <p class="text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200">
                 조건에 해당하는 자료가 아직 없습니다.
               </p>
-              <p class="text-xs sm:text-sm text-slate-500 dark:text-[#94A0B2] mt-1">
-                필터를 초기화하거나 상단의 [자료 추가]로 새 기록을 넣어보세요.
-              </p>
+              ${
+                isAdminUiVisible()
+                  ? `<p class="text-xs sm:text-sm text-slate-500 dark:text-[#94A0B2] mt-1">
+                      필터를 초기화하거나 상단의 [자료 추가]로 새 기록을 넣어보세요.
+                    </p>`
+                  : ""
+              }
             </div>`;
           refreshIcons(dom.archiveContent);
           return;
@@ -3907,6 +3974,7 @@ create policy "Admin delete archive"
                 }
               } catch (e) {}
               applyAdminUiVisibility();
+              renderAll();
               showToast(
                 state.adminUiUnlocked
                   ? "관리자 버튼이 활성화되었습니다."
@@ -4128,6 +4196,8 @@ create policy "Admin delete archive"
             openLightbox(target.dataset.id);
           } else if (action === "delete-db-item") {
             handleDeleteDbItemClick(target.dataset.id);
+          } else if (action === "retry-db-load") {
+            fetchDbItems(false);
           } else if (action === "jump-group") {
             const groupEl = document.getElementById(
               `group-${encodeURIComponent(target.dataset.group || "")}`
@@ -4387,6 +4457,9 @@ create policy "Admin delete archive"
       try {
         dom.formDate.value = getTodayISO();
         dom.dbSqlPre.textContent = SUPABASE_SETUP_SQL;
+        if (isDbConfigured()) {
+          state.dbLoading = true;
+        }
         renderThemeIcon();
         renderDbStatusUI();
         bindEvents();
