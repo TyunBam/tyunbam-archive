@@ -196,7 +196,7 @@
      *
      * 각 항목(객체) 필드 가이드:
      * - id          : 고유 ID 문자열 (중복 금지, 예: "tb-011")
-     * - category    : "떡밥" | "셀카" | "위버스 라이브" | "자컨" | "2인 틱톡"
+     * - category    : "떡밥" | "위버스 라이브" | "자컨" | "2인 틱톡" | "컨텐츠" | "인터뷰" | "X-멤버" | "위버스댓글/DM" | "사진" | "에딧"
      * - date        : "YYYY-MM-DD" 형식 (연도 필터 자동 생성 및 최신/과거순 정렬 기준)
      * - title       : 카드 제목
      * - content     : 일화 요약, 라이브 대략적 내용, 간단 메모 등
@@ -235,15 +235,15 @@
       },
       {
         id: "tb-002",
-        category: "셀카",
+        category: "사진",
         date: "2026-08-15",
-        title: "여름 콘서트 백스테이지 거울 셀카 (예시)",
+        title: "여름 콘서트 백스테이지 거울 사진 (예시)",
         content:
-          "공연 직후 대기실 거울 앞에서 나란히 브이하며 남긴 투샷 셀카. 실제 운영 시 위버스·공식 계정의 이미지 URL로 교체하면 갤러리와 확대 라이트박스에 바로 반영됩니다.",
+          "공연 직후 대기실 거울 앞에서 나란히 브이하며 남긴 투샷 사진. 실제 운영 시 위버스·공식 계정의 이미지 URL로 교체하면 갤러리와 확대 라이트박스에 바로 반영됩니다.",
         source: "위버스 / 공식 포스트 (예시)",
         imageUrl:
-          "https://placehold.co/800x1000/E2E8F0/334155?text=Taehyun+x+Beomgyu%0A2026+Backstage+Selfie",
-        tags: ["셀카", "비하인드", "콘서트"],
+          "https://placehold.co/800x1000/E2E8F0/334155?text=Taehyun+x+Beomgyu%0A2026+Backstage+Photo",
+        tags: ["사진", "비하인드", "콘서트"],
       },
       {
         id: "tb-003",
@@ -326,15 +326,15 @@
       },
       {
         id: "tb-008",
-        category: "셀카",
+        category: "사진",
         date: "2024-03-04",
-        title: "데뷔 기념일 대기실 투샷 셀카 (예시)",
+        title: "데뷔 기념일 대기실 투샷 사진 (예시)",
         content:
-          "데뷔 기념일 스케줄을 마치고 함께 남긴 다정한 투샷 셀카. 차분한 색감과 편안한 미소가 잘 어울리는 기록.",
+          "데뷔 기념일 스케줄을 마치고 함께 남긴 다정한 투샷 기록. 차분한 색감과 편안한 미소가 잘 어울리는 사진.",
         source: "위버스 포스팅 (예시)",
         imageUrl:
-          "https://placehold.co/800x1000/FCE7F3/831843?text=Taehyun+x+Beomgyu%0A2024+Anniversary+Selfie",
-        tags: ["셀카", "비하인드", "기념일"],
+          "https://placehold.co/800x1000/FCE7F3/831843?text=Taehyun+x+Beomgyu%0A2024+Anniversary+Photo",
+        tags: ["사진", "비하인드", "기념일"],
       },
       {
         id: "tb-009",
@@ -377,7 +377,7 @@
       "2인라",
       "3인라",
       "2인틱톡",
-      "셀카",
+      "사진",
       "티키타카",
     ];
   </script>
@@ -631,13 +631,13 @@
   </footer>
 
   <!-- ===================================================================== -->
-  <!-- 셀카 전용 라이트박스 확대 모달 (영상 재생에는 절대 사용 안 함!)        -->
+  <!-- 사진 전용 라이트박스 확대 모달 (영상 재생에는 절대 사용 안 함!)        -->
   <!-- ===================================================================== -->
   <div
     id="lightbox-modal"
     role="dialog"
     aria-modal="true"
-    aria-label="셀카 크게 보기"
+    aria-label="사진 크게 보기"
     class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-950/85 backdrop-blur-sm p-3 sm:p-6"
   >
     <div class="relative w-full max-w-3xl bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
@@ -833,10 +833,15 @@
                 class="w-full px-3 py-2.5 rounded-xl text-sm bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
               >
                 <option value="떡밥">떡밥</option>
-                <option value="셀카">셀카</option>
                 <option value="위버스 라이브">위버스 라이브</option>
                 <option value="자컨">자컨</option>
                 <option value="2인 틱톡">2인 틱톡</option>
+                <option value="컨텐츠">컨텐츠</option>
+                <option value="인터뷰">인터뷰</option>
+                <option value="X-멤버">X-멤버</option>
+                <option value="위버스댓글/DM">위버스댓글/DM</option>
+                <option value="사진">사진</option>
+                <option value="에딧">에딧</option>
               </select>
             </div>
             <div>
@@ -892,7 +897,7 @@
           </div>
 
           <div>
-            <label for="form-content" class="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">내용 / 메모 *</label>
+            <label id="form-content-label" for="form-content" class="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">내용 / 메모 *</label>
             <textarea
               id="form-content"
               rows="3"
@@ -990,9 +995,9 @@
             </div>
           </div>
 
-          <!-- 셀카 전용 이미지 URL + 실시간 미리보기 -->
+          <!-- 사진 / 캡처 이미지 URL + 실시간 미리보기 -->
           <div id="form-selfie-group" class="hidden space-y-2.5">
-            <label for="form-image-url" class="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1]">셀카 이미지 URL *</label>
+            <label id="form-image-label" for="form-image-url" class="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1]">사진 이미지 URL *</label>
             <input
               id="form-image-url"
               type="url"
@@ -1005,7 +1010,7 @@
                   id="form-preview-img"
                   data-img-role="preview"
                   src=""
-                  alt="셀카 실시간 미리보기"
+                  alt="이미지 실시간 미리보기"
                   class="hidden w-full h-full object-cover"
                 />
                 <div
@@ -1027,10 +1032,10 @@
             </div>
           </div>
 
-          <!-- 트위터(X) & 기타 외부 링크 (모든 카테고리 공통 선택 입력) -->
+          <!-- 트위터(X) & 기타 외부 링크 (모든 카테고리 공통 / 에딧은 트위터 링크 필수) -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="form-twitter-url" class="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">트위터(X) 링크</label>
+              <label id="form-twitter-label" for="form-twitter-url" class="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">트위터(X) 링크</label>
               <input
                 id="form-twitter-url"
                 type="url"
@@ -1446,18 +1451,28 @@ create policy "Admin delete archive"
       const CATEGORY_TABS = [
         { key: "전체", label: "전체", icon: "layout-grid" },
         { key: "떡밥", label: "떡밥", icon: "sparkles" },
-        { key: "셀카", label: "셀카", icon: "camera" },
         { key: "위버스 라이브", label: "위버스 라이브", icon: "radio" },
         { key: "자컨", label: "자컨", icon: "clapperboard" },
         { key: "2인 틱톡", label: "2인 틱톡", icon: "music-2" },
+        { key: "컨텐츠", label: "컨텐츠", icon: "tv" },
+        { key: "인터뷰", label: "인터뷰", icon: "mic" },
+        { key: "X-멤버", label: "X-멤버", icon: "at-sign" },
+        { key: "위버스댓글/DM", label: "위버스댓글/DM", icon: "message-circle" },
+        { key: "사진", label: "사진", icon: "image" },
+        { key: "에딧", label: "에딧", icon: "scissors" },
       ];
 
       const SEARCH_GROUP_ORDER = [
         "떡밥",
-        "자컨",
         "위버스 라이브",
+        "자컨",
         "2인 틱톡",
-        "셀카",
+        "컨텐츠",
+        "인터뷰",
+        "X-멤버",
+        "위버스댓글/DM",
+        "사진",
+        "에딧",
       ];
 
       const CATEGORY_STYLES = {
@@ -1466,12 +1481,6 @@ create policy "Admin delete archive"
             "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50",
           dot: "bg-amber-500",
           icon: "sparkles",
-        },
-        셀카: {
-          badge:
-            "bg-rose-50 text-rose-800 border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/50",
-          dot: "bg-rose-400",
-          icon: "camera",
         },
         "위버스 라이브": {
           badge:
@@ -1490,6 +1499,42 @@ create policy "Admin delete archive"
             "bg-violet-50 text-violet-800 border-violet-200/80 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800/50",
           dot: "bg-violet-400",
           icon: "music-2",
+        },
+        컨텐츠: {
+          badge:
+            "bg-blue-50 text-blue-800 border-blue-200/80 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/50",
+          dot: "bg-blue-500",
+          icon: "tv",
+        },
+        인터뷰: {
+          badge:
+            "bg-indigo-50 text-indigo-800 border-indigo-200/80 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/50",
+          dot: "bg-indigo-500",
+          icon: "mic",
+        },
+        "X-멤버": {
+          badge:
+            "bg-slate-100 text-slate-800 border-slate-300/80 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600/70",
+          dot: "bg-slate-500",
+          icon: "at-sign",
+        },
+        "위버스댓글/DM": {
+          badge:
+            "bg-teal-50 text-teal-800 border-teal-200/80 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/50",
+          dot: "bg-teal-500",
+          icon: "message-circle",
+        },
+        사진: {
+          badge:
+            "bg-rose-50 text-rose-800 border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/50",
+          dot: "bg-rose-400",
+          icon: "image",
+        },
+        에딧: {
+          badge:
+            "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200/80 dark:bg-fuchsia-950/40 dark:text-fuchsia-300 dark:border-fuchsia-800/50",
+          dot: "bg-fuchsia-500",
+          icon: "scissors",
         },
       };
 
@@ -1681,7 +1726,7 @@ create policy "Admin delete archive"
         } catch (err) {}
 
         if (
-          typeof SUPABASE_CONFIG === "object" &&
+          typeof SUPABASE_CONFIG !== "undefined" &&
           SUPABASE_CONFIG &&
           SUPABASE_CONFIG.url &&
           SUPABASE_CONFIG.anonKey &&
@@ -1698,10 +1743,7 @@ create policy "Admin delete archive"
 
       function isDbConfigured() {
         return Boolean(
-          state.dbConfig &&
-            state.dbConfig.url &&
-            state.dbConfig.anonKey &&
-            !isSecretSupabaseKey(state.dbConfig.anonKey)
+          state.dbConfig && state.dbConfig.url && state.dbConfig.anonKey
         );
       }
 
@@ -1732,25 +1774,93 @@ create policy "Admin delete archive"
         return Boolean(state.dbAuth && state.dbAuth.accessToken);
       }
 
-      /** 신형(sb_publishable_) 및 구형(eyJ...) 키 모두 호환되는 Supabase 요청 헤더 */
-      function buildSupabaseHeaders(userToken, extra) {
-        const headers = Object.assign(
-          { apikey: state.dbConfig.anonKey },
-          extra || {}
-        );
-        if (userToken) {
-          headers.Authorization = `Bearer ${userToken}`;
-        } else if (/^eyJ/i.test(state.dbConfig.anonKey)) {
+      /** Supabase REST/Auth API 요청 헤더 생성 (sb_publishable_ 신형 키 및 JWT 호환) */
+      function buildSupabaseHeaders(accessToken, extra) {
+        const headers = {
+          apikey: state.dbConfig.anonKey,
+        };
+        if (accessToken) {
+          headers.Authorization = `Bearer ${accessToken}`;
+        } else if (!/^sb_publishable_/i.test(state.dbConfig.anonKey)) {
           headers.Authorization = `Bearer ${state.dbConfig.anonKey}`;
         }
+        if (extra && typeof extra === "object") {
+          Object.assign(headers, extra);
+        }
         return headers;
+      }
+
+      /** 카테고리명 정규화 (기존 '셀카' 및 영문 별칭 자동 호환) */
+      function normalizeCategoryName(rawCategory) {
+        const trimmed = String(rawCategory || "").trim();
+        const lower = trimmed.toLowerCase();
+        if (
+          lower === "위버스 라이브" ||
+          lower === "weverse" ||
+          lower === "weverse_live" ||
+          lower === "weverse live" ||
+          lower === "live"
+        ) {
+          return "위버스 라이브";
+        }
+        if (
+          lower === "사진" ||
+          lower === "셀카" ||
+          lower === "selfie" ||
+          lower === "photo" ||
+          lower === "pic"
+        ) {
+          return "사진";
+        }
+        if (lower === "자컨" || lower === "todo" || lower === "to do") {
+          return "자컨";
+        }
+        if (
+          lower === "2인 틱톡" ||
+          lower === "틱톡" ||
+          lower === "tiktok" ||
+          lower === "shorts"
+        ) {
+          return "2인 틱톡";
+        }
+        if (lower === "컨텐츠" || lower === "콘텐츠" || lower === "content") {
+          return "컨텐츠";
+        }
+        if (lower === "인터뷰" || lower === "interview") {
+          return "인터뷰";
+        }
+        if (
+          lower === "x-멤버" ||
+          lower === "x멤버" ||
+          lower === "x_member" ||
+          lower === "twitter_member"
+        ) {
+          return "X-멤버";
+        }
+        if (
+          lower === "위버스댓글/dm" ||
+          lower === "위버스댓글" ||
+          lower === "위버스 댓글" ||
+          lower === "위버스dm" ||
+          lower === "dm" ||
+          lower === "weverse_dm"
+        ) {
+          return "위버스댓글/DM";
+        }
+        if (lower === "에딧" || lower === "edit" || lower === "fanedit") {
+          return "에딧";
+        }
+        if (SEARCH_GROUP_ORDER.includes(trimmed)) {
+          return trimmed;
+        }
+        return "떡밥";
       }
 
       /** DB 행(snake_case) -> 앱 항목(camelCase) 변환 */
       function dbRowToItem(row) {
         return {
           id: row.id,
-          category: row.category || "떡밥",
+          category: normalizeCategoryName(row.category),
           date: row.date || "",
           title: row.title || "",
           content: row.content || "",
@@ -2139,44 +2249,7 @@ create policy "Admin delete archive"
       function normalizeImportedItem(raw, idx) {
         if (!raw || typeof raw !== "object") return null;
 
-        const rawCat = String(raw.category || "").trim().toLowerCase();
-        let category = "떡밥";
-        if (
-          rawCat === "위버스 라이브" ||
-          rawCat === "weverse" ||
-          rawCat === "weverse_live" ||
-          rawCat === "weverse live" ||
-          rawCat === "live"
-        ) {
-          category = "위버스 라이브";
-        } else if (
-          rawCat === "셀카" ||
-          rawCat === "selfie" ||
-          rawCat === "photo"
-        ) {
-          category = "셀카";
-        } else if (
-          rawCat === "자컨" ||
-          rawCat === "content" ||
-          rawCat === "todo" ||
-          rawCat === "to do" ||
-          rawCat === "youtube"
-        ) {
-          category = "자컨";
-        } else if (
-          rawCat === "2인 틱톡" ||
-          rawCat === "틱톡" ||
-          rawCat === "tiktok" ||
-          rawCat === "shorts"
-        ) {
-          category = "2인 틱톡";
-        } else if (
-          ["떡밥", "셀카", "위버스 라이브", "자컨", "2인 틱톡"].includes(
-            String(raw.category || "").trim()
-          )
-        ) {
-          category = String(raw.category).trim();
-        }
+        const category = normalizeCategoryName(raw.category);
 
         const rawMember =
           raw.memberCount ??
@@ -2680,10 +2753,16 @@ create policy "Admin delete archive"
           return [];
         }
         const tempList = state.customItems.map((i) =>
-          Object.assign({}, i, { _isTemp: true })
+          Object.assign({}, i, {
+            category: normalizeCategoryName(i.category),
+            _isTemp: true,
+          })
         );
         const baseList = BASE_DATA.map((i) =>
-          Object.assign({}, i, { _isTemp: false })
+          Object.assign({}, i, {
+            category: normalizeCategoryName(i.category),
+            _isTemp: false,
+          })
         );
         return tempList.concat(baseList);
       }
@@ -2711,9 +2790,19 @@ create policy "Admin delete archive"
       function getGlobalSearchMatches() {
         const q = state.globalQuery.trim();
         if (!q) return [];
-        return sortItems(
-          getAllItems().filter((i) => matchesQuery(i, q)),
-          state.sortOrder
+        const matched = getAllItems().filter((i) => matchesQuery(i, q));
+        return sortItems(matched, state.sortOrder);
+      }
+
+      function getVisibleLightboxItems() {
+        const source = isGlobalSearching()
+          ? getGlobalSearchMatches()
+          : getFilteredTabItems();
+        return source.filter(
+          (i) =>
+            i.category === "사진" ||
+            (["X-멤버", "위버스댓글/DM", "에딧"].includes(i.category) &&
+              Boolean(safeUrl(i.imageUrl)))
         );
       }
 
@@ -2743,13 +2832,6 @@ create policy "Admin delete archive"
           list = list.filter((i) => matchesQuery(i, state.tabQuery));
         }
         return sortItems(list, state.sortOrder);
-      }
-
-      function getVisibleSelfies() {
-        const source = isGlobalSearching()
-          ? getGlobalSearchMatches()
-          : getFilteredTabItems();
-        return source.filter((i) => i.category === "셀카");
       }
 
       // ---------------------------------------------------------------------
@@ -2819,6 +2901,7 @@ create policy "Admin delete archive"
         formTitle: document.getElementById("form-title"),
         formChallengeGroup: document.getElementById("form-challenge-group"),
         formChallenge: document.getElementById("form-challenge"),
+        formContentLabel: document.getElementById("form-content-label"),
         formContent: document.getElementById("form-content"),
         formSource: document.getElementById("form-source"),
         formMediaGroup: document.getElementById("form-media-group"),
@@ -2833,6 +2916,7 @@ create policy "Admin delete archive"
         addTsRowBtn: document.getElementById("add-ts-row-btn"),
         formTimestampsList: document.getElementById("form-timestamps-list"),
         formSelfieGroup: document.getElementById("form-selfie-group"),
+        formImageLabel: document.getElementById("form-image-label"),
         formImageUrl: document.getElementById("form-image-url"),
         formPreviewImg: document.getElementById("form-preview-img"),
         formPreviewPlaceholder: document.getElementById("form-preview-placeholder"),
@@ -2840,6 +2924,7 @@ create policy "Admin delete archive"
           "form-preview-placeholder-text"
         ),
         formPreviewStatusText: document.getElementById("form-preview-status-text"),
+        formTwitterLabel: document.getElementById("form-twitter-label"),
         formTwitterUrl: document.getElementById("form-twitter-url"),
         formOtherUrl: document.getElementById("form-other-url"),
         formTags: document.getElementById("form-tags"),
@@ -3349,11 +3434,11 @@ create policy "Admin delete archive"
                       : "border-borderline-light dark:border-borderline-dark bg-subtle-light/70 dark:bg-subtle-dark hover:border-accent-light dark:hover:border-accent-dark hover:text-accent-light dark:hover:text-accent-dark"
                   }"
                 >
-                  <span class="font-mono font-semibold text-[11px]">${escapeHtml(
+                  <span class="font-mono font-semibold text-[11px] opacity-90">${escapeHtml(
                     ts.time
                   )}</span>
-                  <span class="text-[11px] opacity-90">${highlightText(
-                    ts.label || "",
+                  <span class="text-[11px]">${highlightText(
+                    ts.label || "이동",
                     query
                   )}</span>
                 </button>`;
@@ -3362,22 +3447,21 @@ create policy "Admin delete archive"
 
           timestampsHtml = `
             <div class="mt-3 pt-3 border-t border-borderline-light/80 dark:border-borderline-dark/80">
-              <p class="text-[11px] font-semibold text-slate-500 dark:text-[#94A0B2] mb-1.5 inline-flex items-center gap-1">
+              <div class="text-[11px] font-semibold text-slate-500 dark:text-[#94A0B2] mb-1.5 inline-flex items-center gap-1">
                 <i data-lucide="clock" class="w-3 h-3"></i>
-                ${
-                  videoId
-                    ? "주요 타임스탬프 (클릭 시 이 시점부터 바로 재생)"
-                    : "주요 타임스탬프 메모"
-                }
-              </p>
+                주요 타임스탬프${videoId ? " (클릭 시 해당 시점 바로 재생)" : ""}
+              </div>
               <div class="flex flex-wrap gap-1.5">${tsButtons}</div>
             </div>`;
         }
 
-        // 통합 타임라인 내 셀카 카드 프리뷰
-        const inlineSelfieHtml =
-          item.category === "셀카"
-            ? `
+        // 통합 타임라인 및 이미지 첨부 카드 프리뷰 (사진 / X-멤버 / 위버스댓글/DM / 에딧)
+        const showInlinePhoto =
+          item.category === "사진" ||
+          (["X-멤버", "위버스댓글/DM", "에딧"].includes(item.category) &&
+            Boolean(safeImg));
+        const inlineSelfieHtml = showInlinePhoto
+          ? `
               <div class="mt-3">
                 <button
                   type="button"
@@ -3408,6 +3492,33 @@ create policy "Admin delete archive"
                   </span>
                 </button>
               </div>`
+          : "";
+
+        // 에딧 카테고리 전용 트위터(X) 바로가기 카드 박스
+        const editTwitterBoxHtml =
+          item.category === "에딧" && safeTw
+            ? `
+              <a
+                href="${escapeHtml(safeTw)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-3 flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-fuchsia-50/70 hover:bg-fuchsia-100/70 dark:bg-fuchsia-950/30 dark:hover:bg-fuchsia-950/50 border border-fuchsia-200/80 dark:border-fuchsia-800/50 transition group"
+              >
+                <div class="min-w-0 flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 inline-flex items-center justify-center text-xs font-bold shrink-0">
+                    𝕏
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 dark:text-[#F1F5F9] group-hover:text-fuchsia-700 dark:group-hover:text-fuchsia-300 transition">
+                      트위터(X)에서 에딧 보기
+                    </p>
+                    <p class="text-[11px] font-mono text-slate-500 dark:text-[#94A0B2] truncate">
+                      ${escapeHtml(safeTw)}
+                    </p>
+                  </div>
+                </div>
+                <i data-lucide="external-link" class="w-4 h-4 text-fuchsia-600 dark:text-fuchsia-400 shrink-0"></i>
+              </a>`
             : "";
 
         return `
@@ -3496,6 +3607,7 @@ create policy "Admin delete archive"
 
             ${buildYouTubeBlockHtml(item)}
             ${buildWeverseThumbBlockHtml(item)}
+            ${editTwitterBoxHtml}
             ${inlineSelfieHtml}
             ${timestampsHtml}
 
@@ -4086,16 +4198,16 @@ create policy "Admin delete archive"
 
           const sectionsHtml = groups
             .map((g) => {
-              const st = CATEGORY_STYLES[g.category];
+              const st = CATEGORY_STYLES[g.category] || CATEGORY_STYLES["떡밥"];
               const gridClass =
-                g.category === "셀카"
+                g.category === "사진"
                   ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"
                   : g.category === "2인 틱톡"
                   ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"
                   : "grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5";
               const cardsHtml = g.items
                 .map((item) =>
-                  g.category === "셀카"
+                  g.category === "사진"
                     ? buildSelfieTileHtml(item, q)
                     : buildArchiveCardHtml(item, q)
                 )
@@ -4190,7 +4302,7 @@ create policy "Admin delete archive"
         const tab = state.activeTab;
         const tq = state.tabQuery.trim();
         const gridClass =
-          tab === "셀카"
+          tab === "사진"
             ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 animate-fade-up"
             : tab === "2인 틱톡"
             ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 animate-fade-up"
@@ -4198,7 +4310,7 @@ create policy "Admin delete archive"
 
         dom.archiveContent.innerHTML = `<div class="${gridClass}">${list
           .map((item) =>
-            tab === "셀카"
+            tab === "사진"
               ? buildSelfieTileHtml(item, tq)
               : buildArchiveCardHtml(item, tq)
           )
@@ -4236,7 +4348,7 @@ create policy "Admin delete archive"
       }
 
       function openLightbox(itemId) {
-        const list = getVisibleSelfies();
+        const list = getVisibleLightboxItems();
         const idx = list.findIndex((i) => i.id === itemId);
         if (idx < 0) return;
         const item = list[idx];
@@ -4283,7 +4395,7 @@ create policy "Admin delete archive"
       }
 
       function navigateLightbox(delta) {
-        const list = getVisibleSelfies();
+        const list = getVisibleLightboxItems();
         if (list.length <= 1) return;
         const currIdx = list.findIndex((i) => i.id === state.lightbox.itemId);
         const nextIdx = (currIdx + delta + list.length) % list.length;
@@ -4331,19 +4443,6 @@ create policy "Admin delete archive"
         }
       }
 
-      function syncFormCategoryFields() {
-        const cat = dom.formCategory.value;
-        dom.formMemberGroup.classList.toggle("hidden", cat !== "위버스 라이브");
-        dom.formTitleGroup.classList.toggle("hidden", cat === "2인 틱톡");
-        dom.formChallengeGroup.classList.toggle("hidden", cat !== "2인 틱톡");
-        dom.formSelfieGroup.classList.toggle("hidden", cat !== "셀카");
-        dom.formMediaGroup.classList.toggle("hidden", cat === "셀카");
-        dom.formWeverseThumbGroup.classList.toggle(
-          "hidden",
-          cat !== "위버스 라이브"
-        );
-      }
-
       function syncWeverseThumbPreview() {
         const url = safeUrl(dom.formWeverseThumbUrl.value);
         if (url) {
@@ -4352,6 +4451,42 @@ create policy "Admin delete archive"
         } else {
           dom.formWevPreviewImg.src = "";
           dom.formWevPreviewWrap.classList.add("hidden");
+        }
+      }
+
+      function syncFormCategoryFields() {
+        const cat = dom.formCategory.value;
+        const isPhotoCat = cat === "사진";
+        const isEditCat = cat === "에딧";
+        const hasOptionalImg = ["X-멤버", "위버스댓글/DM", "에딧"].includes(cat);
+
+        dom.formMemberGroup.classList.toggle("hidden", cat !== "위버스 라이브");
+        dom.formTitleGroup.classList.toggle("hidden", cat === "2인 틱톡");
+        dom.formChallengeGroup.classList.toggle("hidden", cat !== "2인 틱톡");
+        dom.formSelfieGroup.classList.toggle(
+          "hidden",
+          !isPhotoCat && !hasOptionalImg
+        );
+        dom.formMediaGroup.classList.toggle("hidden", isPhotoCat || isEditCat);
+        dom.formWeverseThumbGroup.classList.toggle(
+          "hidden",
+          cat !== "위버스 라이브"
+        );
+
+        if (dom.formImageLabel) {
+          dom.formImageLabel.textContent = isPhotoCat
+            ? "사진 이미지 URL *"
+            : "이미지 / 캡처 URL (선택)";
+        }
+        if (dom.formTwitterLabel) {
+          dom.formTwitterLabel.textContent = isEditCat
+            ? "트위터(X) 링크 *"
+            : "트위터(X) 링크";
+        }
+        if (dom.formContentLabel) {
+          dom.formContentLabel.textContent = isEditCat
+            ? "내용 / 메모 (선택)"
+            : "내용 / 메모 *";
         }
       }
 
@@ -4572,9 +4707,11 @@ create policy "Admin delete archive"
           item.category === "위버스 라이브" ? item.imageUrl || "" : "";
         syncWeverseThumbPreview();
 
-        dom.formImageUrl.value =
-          item.category === "셀카" ? item.imageUrl || "" : "";
-        if (item.category === "셀카" && safeUrl(item.imageUrl)) {
+        const useImgField =
+          item.category === "사진" ||
+          ["X-멤버", "위버스댓글/DM", "에딧"].includes(item.category);
+        dom.formImageUrl.value = useImgField ? item.imageUrl || "" : "";
+        if (useImgField && safeUrl(item.imageUrl)) {
           setFormPreviewStatus("loading");
           dom.formPreviewImg.src = safeUrl(item.imageUrl);
         } else {
@@ -4628,6 +4765,11 @@ create policy "Admin delete archive"
 
       function buildFormItem(requireFullValidation) {
         const category = dom.formCategory.value;
+        const isPhotoCat = category === "사진";
+        const isEditCat = category === "에딧";
+        const hasOptionalImg = ["X-멤버", "위버스댓글/DM", "에딧"].includes(
+          category
+        );
         const date = dom.formDate.value.trim();
         const title = dom.formTitle.value.trim();
         const content = dom.formContent.value.trim();
@@ -4654,23 +4796,35 @@ create policy "Admin delete archive"
             showFormError("제목을 입력해 주세요.");
             return null;
           }
-          if (!content) {
+          if (!isEditCat && !content) {
             showFormError("내용 또는 간단 메모를 입력해 주세요.");
             return null;
           }
-          if (category === "셀카" && !safeUrl(imgRaw)) {
+          if (isPhotoCat && !safeUrl(imgRaw)) {
             showFormError(
-              "셀카 항목은 http:// 또는 https://로 시작하는 이미지 URL이 필요합니다."
+              "사진 항목은 http:// 또는 https://로 시작하는 이미지 URL이 필요합니다."
             );
             return null;
           }
-          if (ytRaw && !extractYouTubeId(ytRaw)) {
+          if (hasOptionalImg && imgRaw && !safeUrl(imgRaw)) {
+            showFormError(
+              "이미지 URL은 http:// 또는 https://로 시작하는 주소여야 합니다."
+            );
+            return null;
+          }
+          if (isEditCat && !safeUrl(twitterRaw)) {
+            showFormError(
+              "에딧 항목은 http:// 또는 https://로 시작하는 트위터(X) 링크가 필요합니다."
+            );
+            return null;
+          }
+          if (!isPhotoCat && !isEditCat && ytRaw && !extractYouTubeId(ytRaw)) {
             showFormError(
               "유튜브 링크 형식을 확인해 주세요. (watch?v=, youtu.be/, shorts/ 지원)"
             );
             return null;
           }
-          if (wevRaw && !safeUrl(wevRaw)) {
+          if (!isPhotoCat && !isEditCat && wevRaw && !safeUrl(wevRaw)) {
             showFormError(
               "위버스 링크는 http:// 또는 https://로 시작하는 주소여야 합니다."
             );
@@ -4698,7 +4852,7 @@ create policy "Admin delete archive"
           .filter(Boolean);
 
         const timestamps =
-          category === "셀카"
+          isPhotoCat || isEditCat
             ? []
             : state.formTimestamps
                 .map((r) => ({
@@ -4726,13 +4880,18 @@ create policy "Admin delete archive"
         if (category === "2인 틱톡" && challenge) {
           item.challenge = challenge;
         }
-        if (category === "셀카") {
+        if (isPhotoCat) {
           item.imageUrl = imgRaw;
+        } else if (isEditCat) {
+          if (safeUrl(imgRaw)) item.imageUrl = imgRaw;
         } else {
           if (ytRaw) item.youtubeUrl = ytRaw;
           if (wevRaw) item.weverseUrl = wevRaw;
           if (category === "위버스 라이브" && safeUrl(wevThumbRaw)) {
             item.imageUrl = wevThumbRaw;
+          }
+          if (hasOptionalImg && safeUrl(imgRaw)) {
+            item.imageUrl = imgRaw;
           }
           if (timestamps.length > 0) item.timestamps = timestamps;
         }
