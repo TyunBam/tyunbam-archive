@@ -605,8 +605,17 @@
             type="button"
             class="text-accent-light dark:text-accent-dark hover:underline font-medium inline-flex items-center gap-1"
           >
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+            자료 추가
+          </button>
+          <span class="opacity-40">|</span>
+          <button
+            id="footer-bulk-upload-btn"
+            type="button"
+            class="text-accent-light dark:text-accent-dark hover:underline font-medium inline-flex items-center gap-1"
+          >
             <i data-lucide="file-json-2" class="w-3.5 h-3.5"></i>
-            자료 추가 / 코드 생성
+            JSON 일괄 업로드
           </button>
           <span class="opacity-40">|</span>
         </span>
@@ -1215,6 +1224,52 @@
                   <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
                   기본 샘플 DB로 일괄 업로드
                 </button>
+              </div>
+
+              <!-- 4단계: JSON 텍스트 / 파일 일괄 DB 업로드 -->
+              <div class="pt-3 border-t border-borderline-light dark:border-borderline-dark space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs font-bold text-slate-800 dark:text-[#F1F5F9] inline-flex items-center gap-1.5">
+                    <i data-lucide="file-json-2" class="w-3.5 h-3.5 text-accent-light dark:text-accent-dark"></i>
+                    JSON 일괄 DB 업로드
+                  </h4>
+                  <div class="flex items-center gap-1.5">
+                    <input
+                      id="db-bulk-file-input"
+                      type="file"
+                      accept=".json,application/json"
+                      class="hidden"
+                    />
+                    <button
+                      id="db-bulk-file-btn"
+                      type="button"
+                      class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark hover:border-accent-light dark:hover:border-accent-dark transition inline-flex items-center gap-1"
+                    >
+                      <i data-lucide="folder-open" class="w-3 h-3"></i>
+                      .json 파일 불러오기
+                    </button>
+                  </div>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-[#94A0B2] leading-relaxed">
+                  JSON 배열(<code>[ ... ]</code>)을 붙여넣거나 <code>.json</code> 파일을 불러오면 <strong>camelCase / snake_case · weverse / 위버스 라이브 · live_type</strong> 등을 자동 변환해 DB에 한 번에 등록(같은 ID는 덮어쓰기)합니다.
+                </p>
+                <textarea
+                  id="db-bulk-json-input"
+                  rows="5"
+                  placeholder='[{"category": "위버스 라이브", "date": "2024-12-10", "title": "우뿌즈", ...}]'
+                  class="w-full px-3 py-2.5 rounded-xl text-[11px] font-mono bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40 resize-y"
+                ></textarea>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p id="db-bulk-result-text" class="text-[11px] text-slate-500 dark:text-[#94A0B2]"></p>
+                  <button
+                    id="db-bulk-upload-btn"
+                    type="button"
+                    class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-accent-light hover:bg-[#3A536F] dark:bg-accent-dark dark:hover:bg-[#95B3D4] text-white dark:text-[#0F172A] transition inline-flex items-center gap-1.5 shadow-sm"
+                  >
+                    <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+                    JSON 일괄 DB 업로드
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -2080,6 +2135,229 @@ create policy "Admin delete archive"
         }
       }
 
+      /** 외부 JSON 항목(snake_case / camelCase / 영문 카테고리 혼합)을 아카이브 표준 객체로 정규화 */
+      function normalizeImportedItem(raw, idx) {
+        if (!raw || typeof raw !== "object") return null;
+
+        const rawCat = String(raw.category || "").trim().toLowerCase();
+        let category = "떡밥";
+        if (
+          rawCat === "위버스 라이브" ||
+          rawCat === "weverse" ||
+          rawCat === "weverse_live" ||
+          rawCat === "weverse live" ||
+          rawCat === "live"
+        ) {
+          category = "위버스 라이브";
+        } else if (
+          rawCat === "셀카" ||
+          rawCat === "selfie" ||
+          rawCat === "photo"
+        ) {
+          category = "셀카";
+        } else if (
+          rawCat === "자컨" ||
+          rawCat === "content" ||
+          rawCat === "todo" ||
+          rawCat === "to do" ||
+          rawCat === "youtube"
+        ) {
+          category = "자컨";
+        } else if (
+          rawCat === "2인 틱톡" ||
+          rawCat === "틱톡" ||
+          rawCat === "tiktok" ||
+          rawCat === "shorts"
+        ) {
+          category = "2인 틱톡";
+        } else if (
+          ["떡밥", "셀카", "위버스 라이브", "자컨", "2인 틱톡"].includes(
+            String(raw.category || "").trim()
+          )
+        ) {
+          category = String(raw.category).trim();
+        }
+
+        const rawMember =
+          raw.memberCount ??
+          raw.member_count ??
+          raw.liveType ??
+          raw.live_type ??
+          2;
+        const memberCount = String(rawMember).includes("3") ? 3 : 2;
+
+        const challenge = String(raw.challenge || "").trim();
+        const title =
+          category === "2인 틱톡"
+            ? challenge || String(raw.title || "").trim() || "제목 없음"
+            : String(raw.title || "").trim() || challenge || "제목 없음";
+
+        let tags = [];
+        if (Array.isArray(raw.tags)) {
+          tags = raw.tags
+            .map((t) => String(t).replace(/^#/, "").trim())
+            .filter(Boolean);
+        } else if (typeof raw.tags === "string") {
+          tags = raw.tags
+            .split(/[\s,]+/)
+            .map((t) => t.replace(/^#/, "").trim())
+            .filter(Boolean);
+        }
+
+        const timestamps = Array.isArray(raw.timestamps)
+          ? raw.timestamps
+              .filter((t) => t && t.time)
+              .map((t) => ({
+                time: String(t.time).trim(),
+                label: String(t.label || "").trim(),
+              }))
+          : [];
+
+        const rawId = String(raw.id || "").trim();
+        const fallbackId = `tb-import-${Date.now()}-${idx}-${Math.random()
+          .toString(36)
+          .slice(2, 6)}`;
+
+        return {
+          id: rawId || fallbackId,
+          category,
+          date: String(raw.date || getTodayISO())
+            .trim()
+            .replace(/\./g, "-"),
+          title,
+          content: String(raw.content || "").trim(),
+          source: String(raw.source || "").trim(),
+          memberCount,
+          challenge,
+          youtubeUrl: String(raw.youtubeUrl ?? raw.youtube_url ?? "").trim(),
+          weverseUrl: String(raw.weverseUrl ?? raw.weverse_url ?? "").trim(),
+          twitterUrl: String(raw.twitterUrl ?? raw.twitter_url ?? "").trim(),
+          otherUrl: String(raw.otherUrl ?? raw.other_url ?? "").trim(),
+          timestamps,
+          imageUrl: String(
+            raw.imageUrl ??
+              raw.image_url ??
+              raw.thumbnailUrl ??
+              raw.thumbnail_url ??
+              ""
+          ).trim(),
+          tags,
+        };
+      }
+
+      /** JSON 텍스트(배열 또는 단일 객체)를 파싱해 Supabase DB에 일괄 업로드(Upsert) */
+      async function bulkUploadJsonToDb() {
+        if (!isDbConfigured() || !isAdminLoggedIn()) {
+          showToast("먼저 DB 연결 및 관리자 로그인을 완료해 주세요.", "error");
+          return;
+        }
+        const rawText = String(dom.dbBulkJsonInput.value || "")
+          .trim()
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+        if (!rawText) {
+          dom.dbBulkResultText.textContent =
+            "업로드할 JSON 내용을 붙여넣거나 .json 파일을 불러와 주세요.";
+          showToast("JSON 내용이 비어 있습니다.", "error");
+          return;
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (err) {
+          dom.dbBulkResultText.textContent = `JSON 문법 오류: ${err.message}`;
+          showToast("JSON 형식이 올바르지 않습니다. 괄호나 쉼표를 확인해 주세요.", "error");
+          return;
+        }
+
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        const normalized = list
+          .map((item, idx) => normalizeImportedItem(item, idx))
+          .filter(Boolean);
+
+        if (normalized.length === 0) {
+          dom.dbBulkResultText.textContent = "업로드할 유효한 항목이 없습니다.";
+          showToast("유효한 항목이 없습니다.", "error");
+          return;
+        }
+
+        const token = await ensureFreshToken();
+        if (!token) {
+          showToast("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.", "error");
+          return;
+        }
+
+        dom.dbBulkUploadBtn.disabled = true;
+        dom.dbBulkResultText.textContent = `${normalized.length}건 업로드 중...`;
+        try {
+          const rows = normalized.map(itemToDbRow);
+          const endpoint = `${state.dbConfig.url}/rest/v1/archive_items?on_conflict=id`;
+          let res = await fetch(endpoint, {
+            method: "POST",
+            headers: buildSupabaseHeaders(token, {
+              "Content-Type": "application/json",
+              Prefer: "resolution=merge-duplicates,return=representation",
+            }),
+            body: JSON.stringify(rows),
+          });
+
+          if (!res.ok) {
+            const msg = await res.text().catch(() => "");
+            if (
+              res.status === 400 &&
+              (msg.includes("twitter_url") || msg.includes("other_url"))
+            ) {
+              const hasExtraLinks = rows.some(
+                (r) => r.twitter_url || r.other_url
+              );
+              if (!hasExtraLinks) {
+                const fallbackRows = rows.map((r) => {
+                  const copy = Object.assign({}, r);
+                  delete copy.twitter_url;
+                  delete copy.other_url;
+                  return copy;
+                });
+                res = await fetch(endpoint, {
+                  method: "POST",
+                  headers: buildSupabaseHeaders(token, {
+                    "Content-Type": "application/json",
+                    Prefer: "resolution=merge-duplicates,return=representation",
+                  }),
+                  body: JSON.stringify(fallbackRows),
+                });
+                if (!res.ok) {
+                  const retryMsg = await res.text().catch(() => "");
+                  throw new Error(`HTTP ${res.status} ${retryMsg.slice(0, 140)}`);
+                }
+              } else {
+                throw new Error(
+                  "트위터/기타 링크 컬럼이 DB에 없습니다. 2단계 SQL을 Supabase에서 한 번 실행해 주세요."
+                );
+              }
+            } else {
+              throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
+            }
+          }
+
+          await fetchDbItems(true);
+          dom.dbBulkJsonInput.value = "";
+          dom.dbBulkResultText.textContent = `${normalized.length}건이 DB에 반영되었습니다.`;
+          showToast(
+            `${normalized.length}건이 Supabase DB에 일괄 업로드되었습니다!`,
+            "success"
+          );
+        } catch (err) {
+          const msg =
+            err && err.message ? err.message : "일괄 업로드 중 오류가 발생했습니다.";
+          dom.dbBulkResultText.textContent = `오류: ${msg}`;
+          showToast(msg, "error");
+        } finally {
+          dom.dbBulkUploadBtn.disabled = false;
+        }
+      }
+
       /** 위버스 링크 OG 썸네일 로컬 캐시 로드/저장 */
       function loadOgCache() {
         try {
@@ -2485,6 +2763,7 @@ create policy "Admin delete archive"
         openAddModalBtn: document.getElementById("open-add-modal-btn"),
         footerAdminActions: document.getElementById("footer-admin-actions"),
         footerAddModalBtn: document.getElementById("footer-add-modal-btn"),
+        footerBulkUploadBtn: document.getElementById("footer-bulk-upload-btn"),
         footerSecretTrigger: document.getElementById("footer-secret-trigger"),
         themeToggleBtn: document.getElementById("theme-toggle-btn"),
         themeIconSlot: document.getElementById("theme-icon-slot"),
@@ -2584,6 +2863,11 @@ create policy "Admin delete archive"
         dbLoggedInEmail: document.getElementById("db-logged-in-email"),
         dbLogoutBtn: document.getElementById("db-logout-btn"),
         dbSeedBtn: document.getElementById("db-seed-btn"),
+        dbBulkFileInput: document.getElementById("db-bulk-file-input"),
+        dbBulkFileBtn: document.getElementById("db-bulk-file-btn"),
+        dbBulkJsonInput: document.getElementById("db-bulk-json-input"),
+        dbBulkResultText: document.getElementById("db-bulk-result-text"),
+        dbBulkUploadBtn: document.getElementById("db-bulk-upload-btn"),
         // 임시/JSON 패널
         modalManagePanel: document.getElementById("modal-manage-panel"),
         manageTempHeading: document.getElementById("manage-temp-heading"),
@@ -4651,6 +4935,18 @@ create policy "Admin delete archive"
         dom.openDbModalBtn.addEventListener("click", () => openAddModal("db"));
         dom.openAddModalBtn.addEventListener("click", () => openAddModal("form"));
         dom.footerAddModalBtn.addEventListener("click", () => openAddModal("form"));
+        dom.footerBulkUploadBtn.addEventListener("click", () => {
+          openAddModal("db");
+          setTimeout(() => {
+            if (dom.dbBulkJsonInput) {
+              dom.dbBulkJsonInput.scrollIntoView({
+                behavior: "smooth",
+                block: "center",
+              });
+              dom.dbBulkJsonInput.focus();
+            }
+          }, 120);
+        });
         dom.addModalCloseBtn.addEventListener("click", closeAddModal);
         dom.addModal.addEventListener("click", (e) => {
           if (e.target === dom.addModal) closeAddModal();
@@ -4783,6 +5079,26 @@ create policy "Admin delete archive"
         });
         dom.dbLogoutBtn.addEventListener("click", logoutDbAdmin);
         dom.dbSeedBtn.addEventListener("click", seedDefaultDataToDb);
+
+        // JSON 파일 불러오기 및 일괄 DB 업로드
+        dom.dbBulkFileBtn.addEventListener("click", () => {
+          dom.dbBulkFileInput.value = "";
+          dom.dbBulkFileInput.click();
+        });
+        dom.dbBulkFileInput.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            dom.dbBulkJsonInput.value = String(reader.result || "");
+            dom.dbBulkResultText.textContent = `"${file.name}" 파일을 불러왔습니다. 아래 업로드 버튼을 눌러주세요.`;
+          };
+          reader.onerror = () => {
+            showToast("파일을 읽는 중 오류가 발생했습니다.", "error");
+          };
+          reader.readAsText(file, "utf-8");
+        });
+        dom.dbBulkUploadBtn.addEventListener("click", bulkUploadJsonToDb);
 
         // 통합 검색창 입력/지우기
         dom.globalSearchInput.addEventListener("input", (e) => {
