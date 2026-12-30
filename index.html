@@ -196,7 +196,8 @@
      *
      * 각 항목(객체) 필드 가이드:
      * - id          : 고유 ID 문자열 (중복 금지, 예: "tb-011")
-     * - category    : "콘서트/행사" | "위버스 라이브" | "자컨" | "2인 틱톡" | "컨텐츠" | "인터뷰" | "X-멤버" | "위버스댓글/DM" | "사진" | "에딧"
+     * - category    : "떡밥" | "위버스 라이브" | "자컨" | "2인 틱톡" | "위버스댓글/DM" | "사진" | "에딧"
+     * - subCategory : (떡밥 전용) "공연/콘서트" | "컨텐츠" | "인터뷰" | "X-멤버" | "위버스댓글/DM" | "위버스라이브"
      * - date        : "YYYY-MM-DD" 형식 (연도 필터 자동 생성 및 최신/과거순 정렬 기준)
      * - title       : 카드 제목
      * - content     : 일화 요약, 라이브 대략적 내용, 간단 메모 등
@@ -219,7 +220,8 @@
     const DEFAULT_ARCHIVE_DATA = [
       {
         id: "tb-001",
-        category: "콘서트/행사",
+        category: "떡밥",
+        subCategory: "공연/콘서트",
         date: "2026-11-18",
         title: "범규가 태현에게 맥모닝을 사줬다",
         content:
@@ -310,7 +312,8 @@
       },
       {
         id: "tb-007",
-        category: "콘서트/행사",
+        category: "떡밥",
+        subCategory: "컨텐츠",
         date: "2024-04-12",
         title: "음악방송 대기실에서 서로 모니터링 챙겨준 일화",
         content:
@@ -568,12 +571,20 @@
             <button
               id="tab-sort-btn"
               type="button"
-              class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark text-slate-700 dark:text-[#CBD5E1] hover:bg-subtle-light dark:hover:bg-subtle-dark transition inline-flex items-center gap-1"
+              class="px-3 py-1.5 rounded-xl text-xs font-medium bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark text-slate-600 dark:text-[#CBD5E1] hover:border-slate-300 dark:hover:border-slate-600 transition inline-flex items-center gap-1 shrink-0"
             >
               <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
               <span class="sort-label">최신순</span>
             </button>
           </div>
+        </div>
+
+        <!-- 떡밥 전용 하위 카테고리 필터 -->
+        <div id="tteokbap-sub-filter-wrap" class="hidden flex-wrap items-center gap-2">
+          <div
+            id="tteokbap-sub-filter-chips"
+            class="flex items-center gap-1 p-1 rounded-xl bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark overflow-x-auto no-scrollbar max-w-full"
+          ></div>
         </div>
 
         <!-- 위버스 라이브 전용 인원 필터 -->
@@ -832,13 +843,10 @@
                 id="form-category"
                 class="w-full px-3 py-2.5 rounded-xl text-sm bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
               >
-                <option value="콘서트/행사">콘서트/행사</option>
+                <option value="떡밥">떡밥</option>
                 <option value="위버스 라이브">위버스 라이브</option>
                 <option value="자컨">자컨</option>
                 <option value="2인 틱톡">2인 틱톡</option>
-                <option value="컨텐츠">컨텐츠</option>
-                <option value="인터뷰">인터뷰</option>
-                <option value="X-멤버">X-멤버</option>
                 <option value="위버스댓글/DM">위버스댓글/DM</option>
                 <option value="사진">사진</option>
                 <option value="에딧">에딧</option>
@@ -873,6 +881,23 @@
                 2인 포함 3인 라이브
               </button>
             </div>
+          </div>
+
+          <!-- 떡밥 전용 하위 카테고리 선택 -->
+          <div id="form-subcategory-group" class="hidden">
+            <label for="form-subcategory" class="block text-xs font-semibold text-slate-700 dark:text-[#CBD5E1] mb-1.5">떡밥 하위 카테고리</label>
+            <select
+              id="form-subcategory"
+              class="w-full px-3 py-2.5 rounded-xl text-sm bg-subtle-light dark:bg-subtle-dark border border-borderline-light dark:border-borderline-dark focus:outline-none focus:ring-2 focus:ring-accent-light/30 dark:focus:ring-accent-dark/40"
+            >
+              <option value="">선택 안 함</option>
+              <option value="공연/콘서트">공연/콘서트</option>
+              <option value="컨텐츠">컨텐츠</option>
+              <option value="인터뷰">인터뷰</option>
+              <option value="X-멤버">X-멤버</option>
+              <option value="위버스댓글/DM">위버스댓글/DM</option>
+              <option value="위버스라이브">위버스라이브</option>
+            </select>
           </div>
 
           <div id="form-title-group">
@@ -1402,6 +1427,7 @@
 create table if not exists public.archive_items (
   id text primary key,
   category text not null,
+  sub_category text default '',
   date text not null,
   title text not null,
   content text not null default '',
@@ -1418,7 +1444,8 @@ create table if not exists public.archive_items (
   created_at timestamptz default now()
 );
 
--- 기존 테이블에 트위터/기타 링크 컬럼 추가 (이미 있으면 자동 무시)
+-- 기존 테이블에 추가 컬럼 반영 (이미 있으면 자동 무시)
+alter table public.archive_items add column if not exists sub_category text default '';
 alter table public.archive_items add column if not exists twitter_url text default '';
 alter table public.archive_items add column if not exists other_url text default '';
 
@@ -1450,33 +1477,36 @@ create policy "Admin delete archive"
 
       const CATEGORY_TABS = [
         { key: "전체", label: "전체", icon: "layout-grid" },
-        { key: "콘서트/행사", label: "콘서트/행사", icon: "sparkles" },
+        { key: "떡밥", label: "떡밥", icon: "sparkles" },
         { key: "위버스 라이브", label: "위버스 라이브", icon: "radio" },
         { key: "자컨", label: "자컨", icon: "clapperboard" },
         { key: "2인 틱톡", label: "2인 틱톡", icon: "music-2" },
-        { key: "컨텐츠", label: "컨텐츠", icon: "tv" },
-        { key: "인터뷰", label: "인터뷰", icon: "mic" },
-        { key: "X-멤버", label: "X-멤버", icon: "at-sign" },
         { key: "위버스댓글/DM", label: "위버스댓글/DM", icon: "message-circle" },
         { key: "사진", label: "사진", icon: "image" },
         { key: "에딧", label: "에딧", icon: "scissors" },
       ];
 
-      const SEARCH_GROUP_ORDER = [
-        "콘서트/행사",
-        "위버스 라이브",
-        "자컨",
-        "2인 틱톡",
+      const TTEOKBAP_SUBCATEGORIES = [
+        "공연/콘서트",
         "컨텐츠",
         "인터뷰",
         "X-멤버",
+        "위버스댓글/DM",
+        "위버스라이브",
+      ];
+
+      const SEARCH_GROUP_ORDER = [
+        "떡밥",
+        "위버스 라이브",
+        "자컨",
+        "2인 틱톡",
         "위버스댓글/DM",
         "사진",
         "에딧",
       ];
 
       const CATEGORY_STYLES = {
-        콘서트/행사: {
+        떡밥: {
           badge:
             "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50",
           dot: "bg-amber-500",
@@ -1499,24 +1529,6 @@ create policy "Admin delete archive"
             "bg-violet-50 text-violet-800 border-violet-200/80 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800/50",
           dot: "bg-violet-400",
           icon: "music-2",
-        },
-        컨텐츠: {
-          badge:
-            "bg-blue-50 text-blue-800 border-blue-200/80 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/50",
-          dot: "bg-blue-500",
-          icon: "tv",
-        },
-        인터뷰: {
-          badge:
-            "bg-indigo-50 text-indigo-800 border-indigo-200/80 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/50",
-          dot: "bg-indigo-500",
-          icon: "mic",
-        },
-        "X-멤버": {
-          badge:
-            "bg-slate-100 text-slate-800 border-slate-300/80 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600/70",
-          dot: "bg-slate-500",
-          icon: "at-sign",
         },
         "위버스댓글/DM": {
           badge:
@@ -1563,47 +1575,268 @@ create policy "Admin delete archive"
         tabQuery: "",
         selectedYear: "전체",
         sortOrder: "desc", // "desc" (최신순) | "asc" (과거순)
+        tteokbapSubFilter: "전체", // "전체" | TTEOKBAP_SUBCATEGORIES 중 1개
         liveMemberFilter: "전체", // "전체" | "2" | "3"
-        // 현재 인라인 재생 중인 유튜브 카드 (동시 1개만 재생하여 소리 겹침 방지)
-        activePlayer: {
-          itemId: null,
-          startSec: 0,
-          activeTsIdx: null,
-        },
-        // 셀카 라이트박스 상태
-        lightbox: {
-          open: false,
-          itemId: null,
-        },
-        // 자료 추가 / JSON 모달 상태
-        modalTab: "form", // "form" | "db" | "manage"
-        editingItemId: null, // 수정 중인 항목 ID (null이면 새 자료 추가 모드)
-        editingFromDb: false, // 수정 대상이 Supabase DB 항목인지 여부
-        jsonViewMode: "temp", // "temp" | "all"
+        activePlayer: { itemId: null, startSec: 0, activeTsIdx: null },
+        lightbox: { open: false, itemId: null },
+        modalTab: "form",
+        jsonViewMode: "temp",
         formMemberCount: "2",
         formTimestamps: [{ id: 1, time: "", label: "" }],
         nextTsRowId: 2,
         resetArmed: false,
         resetTimerId: null,
+        editingItemId: null,
+        editingFromDb: false,
       };
 
       let touchStartX = null;
+      const ogInFlight = new Set();
       let secretTapCount = 0;
       let secretTapTimer = null;
-      const ogInFlight = new Set();
 
       // ---------------------------------------------------------------------
-      // 3. 순수 유틸리티 & Supabase 연동 헬퍼
+      // 3. 핵심 유틸리티 및 Supabase DB 연동 함수
       // ---------------------------------------------------------------------
 
-      /** XSS 방지용 HTML 이스케이프 */
+      /** HTML 특수문자 이스케이프 (XSS 방지) */
       function escapeHtml(str) {
-        return String(str ?? "")
+        return String(str == null ? "" : str)
           .replace(/&/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;")
           .replace(/'/g, "&#39;");
+      }
+
+      /** 떡밥 하위 카테고리명 정규화 */
+      function normalizeTteokbapSubCategory(rawSub) {
+        const trimmed = String(rawSub || "").trim();
+        if (!trimmed) return "";
+        const lower = trimmed.toLowerCase();
+        if (
+          lower === "공연/콘서트" ||
+          lower === "공연" ||
+          lower === "콘서트" ||
+          lower === "concert"
+        ) {
+          return "공연/콘서트";
+        }
+        if (lower === "컨텐츠" || lower === "콘텐츠" || lower === "content") {
+          return "컨텐츠";
+        }
+        if (lower === "인터뷰" || lower === "interview") {
+          return "인터뷰";
+        }
+        if (
+          lower === "x-멤버" ||
+          lower === "x멤버" ||
+          lower === "x_member" ||
+          lower === "twitter_member"
+        ) {
+          return "X-멤버";
+        }
+        if (
+          lower === "위버스댓글/dm" ||
+          lower === "위버스댓글" ||
+          lower === "위버스 댓글" ||
+          lower === "위버스dm" ||
+          lower === "dm" ||
+          lower === "weverse_dm"
+        ) {
+          return "위버스댓글/DM";
+        }
+        if (
+          lower === "위버스라이브" ||
+          lower === "위버스 라이브" ||
+          lower === "weverse" ||
+          lower === "weverse_live" ||
+          lower === "live"
+        ) {
+          return "위버스라이브";
+        }
+        return TTEOKBAP_SUBCATEGORIES.includes(trimmed) ? trimmed : "";
+      }
+
+      /** 카테고리명 정규화 (기존 '셀카' 및 영문 별칭 자동 호환) */
+      function normalizeCategoryName(rawCategory) {
+        const trimmed = String(rawCategory || "").trim();
+        const lower = trimmed.toLowerCase();
+        if (
+          lower === "위버스 라이브" ||
+          lower === "weverse" ||
+          lower === "weverse_live" ||
+          lower === "weverse live" ||
+          lower === "live"
+        ) {
+          return "위버스 라이브";
+        }
+        if (
+          lower === "사진" ||
+          lower === "셀카" ||
+          lower === "selfie" ||
+          lower === "photo" ||
+          lower === "pic"
+        ) {
+          return "사진";
+        }
+        if (lower === "자컨" || lower === "todo" || lower === "to do") {
+          return "자컨";
+        }
+        if (
+          lower === "2인 틱톡" ||
+          lower === "틱톡" ||
+          lower === "tiktok" ||
+          lower === "shorts"
+        ) {
+          return "2인 틱톡";
+        }
+        if (
+          lower === "위버스댓글/dm" ||
+          lower === "위버스댓글" ||
+          lower === "위버스 댓글" ||
+          lower === "위버스dm" ||
+          lower === "dm" ||
+          lower === "weverse_dm"
+        ) {
+          return "위버스댓글/DM";
+        }
+        if (lower === "에딧" || lower === "edit" || lower === "fanedit") {
+          return "에딧";
+        }
+        if (SEARCH_GROUP_ORDER.includes(trimmed)) {
+          return trimmed;
+        }
+        return "떡밥";
+      }
+
+      /** 상위 카테고리 + 떡밥 하위 카테고리 통합 해석 (기존 컨텐츠/인터뷰/X-멤버 항목 자동 이관) */
+      function resolveCategoryAndSub(rawCategory, rawSubCategory) {
+        const trimmed = String(rawCategory || "").trim();
+        const lower = trimmed.toLowerCase();
+        const explicitSub = normalizeTteokbapSubCategory(rawSubCategory);
+
+        if (lower === "컨텐츠" || lower === "콘텐츠" || lower === "content") {
+          return { category: "떡밥", subCategory: explicitSub || "컨텐츠" };
+        }
+        if (lower === "인터뷰" || lower === "interview") {
+          return { category: "떡밥", subCategory: explicitSub || "인터뷰" };
+        }
+        if (
+          lower === "x-멤버" ||
+          lower === "x멤버" ||
+          lower === "x_member" ||
+          lower === "twitter_member"
+        ) {
+          return { category: "떡밥", subCategory: explicitSub || "X-멤버" };
+        }
+        if (lower === "공연/콘서트" || lower === "공연" || lower === "콘서트") {
+          return { category: "떡밥", subCategory: explicitSub || "공연/콘서트" };
+        }
+
+        const category = normalizeCategoryName(rawCategory);
+        return {
+          category,
+          subCategory: category === "떡밥" ? explicitSub : "",
+        };
+      }
+
+      /** DB 행(snake_case) -> 앱 항목(camelCase) 변환 */
+      function dbRowToItem(row) {
+        const challengeAsSub =
+          normalizeCategoryName(row.category) === "떡밥" &&
+          TTEOKBAP_SUBCATEGORIES.includes(String(row.challenge || "").trim())
+            ? String(row.challenge || "").trim()
+            : "";
+        const resolved = resolveCategoryAndSub(
+          row.category,
+          row.sub_category || challengeAsSub
+        );
+        return {
+          id: row.id,
+          category: resolved.category,
+          subCategory: resolved.subCategory,
+          date: row.date || "",
+          title: row.title || "",
+          content: row.content || "",
+          source: row.source || "",
+          memberCount: Number(row.member_count) === 3 ? 3 : 2,
+          challenge: challengeAsSub ? "" : row.challenge || "",
+          youtubeUrl: row.youtube_url || "",
+          weverseUrl: row.weverse_url || "",
+          twitterUrl: row.twitter_url || "",
+          otherUrl: row.other_url || "",
+          timestamps: Array.isArray(row.timestamps) ? row.timestamps : [],
+          imageUrl: row.image_url || "",
+          tags: Array.isArray(row.tags) ? row.tags : [],
+          _fromDb: true,
+          _isTemp: false,
+        };
+      }
+
+      /** 앱 항목(camelCase) -> DB 행(snake_case) 변환 */
+      function itemToDbRow(item) {
+        return {
+          id: item.id,
+          category: item.category || "떡밥",
+          sub_category: item.category === "떡밥" ? item.subCategory || "" : "",
+          date: item.date || getTodayISO(),
+          title: item.title || "",
+          content: item.content || "",
+          source: item.source || "",
+          member_count: Number(item.memberCount) === 3 ? 3 : 2,
+          challenge: item.challenge || "",
+          youtube_url: item.youtubeUrl || "",
+          weverse_url: item.weverseUrl || "",
+          twitter_url: item.twitterUrl || "",
+          other_url: item.otherUrl || "",
+          timestamps: Array.isArray(item.timestamps) ? item.timestamps : [],
+          image_url: item.imageUrl || "",
+          tags: Array.isArray(item.tags) ? item.tags : [],
+        };
+      }
+
+      /** DB 스키마에 미추가된 신규 컬럼(sub_category / twitter_url / other_url) 안전 폴백 처리 */
+      function applySchemaFallbackToRows(rows, errMsg) {
+        let changed = false;
+        const msg = String(errMsg || "");
+        const nextRows = rows.map((r) => Object.assign({}, r));
+
+        if (msg.includes("sub_category")) {
+          nextRows.forEach((r) => {
+            if ("sub_category" in r) {
+              if (r.category === "떡밥" && r.sub_category && !r.challenge) {
+                r.challenge = r.sub_category;
+              }
+              delete r.sub_category;
+              changed = true;
+            }
+          });
+        }
+
+        if (msg.includes("twitter_url") || msg.includes("other_url")) {
+          const hasExtraLinks = nextRows.some(
+            (r) => r.twitter_url || r.other_url
+          );
+          if (!hasExtraLinks) {
+            nextRows.forEach((r) => {
+              if ("twitter_url" in r) {
+                delete r.twitter_url;
+                changed = true;
+              }
+              if ("other_url" in r) {
+                delete r.other_url;
+                changed = true;
+              }
+            });
+          } else {
+            throw new Error(
+              "트위터/기타 링크를 저장하려면 Supabase SQL Editor에서 2단계 SQL(컬럼 추가)을 한 번 실행해 주세요."
+            );
+          }
+        }
+
+        return changed ? nextRows : null;
       }
 
       /** 검색어 하이라이트 처리 */
@@ -1790,116 +2023,6 @@ create policy "Admin delete archive"
         return headers;
       }
 
-      /** 카테고리명 정규화 (기존 '셀카' 및 영문 별칭 자동 호환) */
-      function normalizeCategoryName(rawCategory) {
-        const trimmed = String(rawCategory || "").trim();
-        const lower = trimmed.toLowerCase();
-        if (
-          lower === "위버스 라이브" ||
-          lower === "weverse" ||
-          lower === "weverse_live" ||
-          lower === "weverse live" ||
-          lower === "live"
-        ) {
-          return "위버스 라이브";
-        }
-        if (
-          lower === "사진" ||
-          lower === "셀카" ||
-          lower === "selfie" ||
-          lower === "photo" ||
-          lower === "pic"
-        ) {
-          return "사진";
-        }
-        if (lower === "자컨" || lower === "todo" || lower === "to do") {
-          return "자컨";
-        }
-        if (
-          lower === "2인 틱톡" ||
-          lower === "틱톡" ||
-          lower === "tiktok" ||
-          lower === "shorts"
-        ) {
-          return "2인 틱톡";
-        }
-        if (lower === "컨텐츠" || lower === "콘텐츠" || lower === "content") {
-          return "컨텐츠";
-        }
-        if (lower === "인터뷰" || lower === "interview") {
-          return "인터뷰";
-        }
-        if (
-          lower === "x-멤버" ||
-          lower === "x멤버" ||
-          lower === "x_member" ||
-          lower === "twitter_member"
-        ) {
-          return "X-멤버";
-        }
-        if (
-          lower === "위버스댓글/dm" ||
-          lower === "위버스댓글" ||
-          lower === "위버스 댓글" ||
-          lower === "위버스dm" ||
-          lower === "dm" ||
-          lower === "weverse_dm"
-        ) {
-          return "위버스댓글/DM";
-        }
-        if (lower === "에딧" || lower === "edit" || lower === "fanedit") {
-          return "에딧";
-        }
-        if (SEARCH_GROUP_ORDER.includes(trimmed)) {
-          return trimmed;
-        }
-        return "콘서트/행사";
-      }
-
-      /** DB 행(snake_case) -> 앱 항목(camelCase) 변환 */
-      function dbRowToItem(row) {
-        return {
-          id: row.id,
-          category: normalizeCategoryName(row.category),
-          date: row.date || "",
-          title: row.title || "",
-          content: row.content || "",
-          source: row.source || "",
-          memberCount: Number(row.member_count) === 3 ? 3 : 2,
-          challenge: row.challenge || "",
-          youtubeUrl: row.youtube_url || "",
-          weverseUrl: row.weverse_url || "",
-          twitterUrl: row.twitter_url || "",
-          otherUrl: row.other_url || "",
-          timestamps: Array.isArray(row.timestamps) ? row.timestamps : [],
-          imageUrl: row.image_url || "",
-          tags: Array.isArray(row.tags) ? row.tags : [],
-          _fromDb: true,
-          _isTemp: false,
-        };
-      }
-
-      /** 앱 항목(camelCase) -> DB 행(snake_case) 변환 */
-      function itemToDbRow(item) {
-        return {
-          id: item.id,
-          category: item.category || "콘서트/행사",
-          date: item.date || getTodayISO(),
-          title: item.title || "",
-          content: item.content || "",
-          source: item.source || "",
-          member_count: Number(item.memberCount) === 3 ? 3 : 2,
-          challenge: item.challenge || "",
-          youtube_url: item.youtubeUrl || "",
-          weverse_url: item.weverseUrl || "",
-          twitter_url: item.twitterUrl || "",
-          other_url: item.otherUrl || "",
-          timestamps: Array.isArray(item.timestamps) ? item.timestamps : [],
-          image_url: item.imageUrl || "",
-          tags: Array.isArray(item.tags) ? item.tags : [],
-        };
-      }
-
       /** 액세스 토큰 만료 임박 시 자동 갱신 */
       async function ensureFreshToken() {
         if (!state.dbAuth || !state.dbAuth.accessToken) return null;
@@ -1990,45 +2113,27 @@ create policy "Admin delete archive"
         if (!token) {
           throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
         }
-        const row = itemToDbRow(item);
-        let res = await fetch(`${state.dbConfig.url}/rest/v1/archive_items`, {
-          method: "POST",
-          headers: buildSupabaseHeaders(token, {
-            "Content-Type": "application/json",
-            Prefer: "return=representation",
-          }),
-          body: JSON.stringify(row),
-        });
-        if (!res.ok) {
+        let payload = itemToDbRow(item);
+        let res = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          res = await fetch(`${state.dbConfig.url}/rest/v1/archive_items`, {
+            method: "POST",
+            headers: buildSupabaseHeaders(token, {
+              "Content-Type": "application/json",
+              Prefer: "return=representation",
+            }),
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) break;
           const msg = await res.text().catch(() => "");
-          if (
-            res.status === 400 &&
-            (msg.includes("twitter_url") || msg.includes("other_url"))
-          ) {
-            if (!row.twitter_url && !row.other_url) {
-              const fallbackRow = Object.assign({}, row);
-              delete fallbackRow.twitter_url;
-              delete fallbackRow.other_url;
-              res = await fetch(`${state.dbConfig.url}/rest/v1/archive_items`, {
-                method: "POST",
-                headers: buildSupabaseHeaders(token, {
-                  "Content-Type": "application/json",
-                  Prefer: "return=representation",
-                }),
-                body: JSON.stringify(fallbackRow),
-              });
-              if (!res.ok) {
-                const retryMsg = await res.text().catch(() => "");
-                throw new Error(`HTTP ${res.status} ${retryMsg.slice(0, 140)}`);
-              }
-            } else {
-              throw new Error(
-                "트위터/기타 링크를 저장하려면 Supabase SQL Editor에서 2단계 SQL(컬럼 추가)을 한 번 실행해 주세요."
-              );
+          if (res.status === 400) {
+            const fallback = applySchemaFallbackToRows([payload], msg);
+            if (fallback) {
+              payload = fallback[0];
+              continue;
             }
-          } else {
-            throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
           }
+          throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
         }
         const rows = await res.json();
         return Array.isArray(rows) && rows[0]
@@ -2043,78 +2148,29 @@ create policy "Admin delete archive"
         if (!token) {
           throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
         }
-        const row = itemToDbRow(item);
+        let payload = itemToDbRow(item);
         const endpoint = `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
           item.id
         )}`;
-        let res = await fetch(endpoint, {
-          method: "PATCH",
-          headers: buildSupabaseHeaders(token, {
-            "Content-Type": "application/json",
-            Prefer: "return=representation",
-          }),
-          body: JSON.stringify(row),
-        });
-        if (!res.ok) {
-          const msg = await res.text().catch(() => "");
-          if (
-            res.status === 400 &&
-            (msg.includes("twitter_url") || msg.includes("other_url"))
-          ) {
-            if (!row.twitter_url && !row.other_url) {
-              const fallbackRow = Object.assign({}, row);
-              delete fallbackRow.twitter_url;
-              delete fallbackRow.other_url;
-              res = await fetch(endpoint, {
-                method: "PATCH",
-                headers: buildSupabaseHeaders(token, {
-                  "Content-Type": "application/json",
-                  Prefer: "return=representation",
-                }),
-                body: JSON.stringify(fallbackRow),
-              });
-              if (!res.ok) {
-                const retryMsg = await res.text().catch(() => "");
-                throw new Error(`HTTP ${res.status} ${retryMsg.slice(0, 140)}`);
-              }
-            } else {
-              throw new Error(
-                "트위터/기타 링크를 저장하려면 Supabase SQL Editor에서 2단계 SQL(컬럼 추가)을 한 번 실행해 주세요."
-              );
-            }
-          } else {
-            throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
-          }
-        }
-        const rows = await res.json();
-        return Array.isArray(rows) && rows[0]
-          ? dbRowToItem(rows[0])
-          : Object.assign({}, item, { _fromDb: true, _isTemp: false });
-      }
-
-      /** Supabase DB 기존 항목 수정 (PATCH) */
-      async function updateDbItem(item) {
-        if (!isDbConfigured()) throw new Error("Supabase 설정이 없습니다.");
-        const token = await ensureFreshToken();
-        if (!token) {
-          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
-        }
-        const row = itemToDbRow(item);
-        const res = await fetch(
-          `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
-            item.id
-          )}`,
-          {
+        let res = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          res = await fetch(endpoint, {
             method: "PATCH",
             headers: buildSupabaseHeaders(token, {
               "Content-Type": "application/json",
               Prefer: "return=representation",
             }),
-            body: JSON.stringify(row),
-          }
-        );
-        if (!res.ok) {
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) break;
           const msg = await res.text().catch(() => "");
+          if (res.status === 400) {
+            const fallback = applySchemaFallbackToRows([payload], msg);
+            if (fallback) {
+              payload = fallback[0];
+              continue;
+            }
+          }
           throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
         }
         const rows = await res.json();
@@ -2249,7 +2305,12 @@ create policy "Admin delete archive"
       function normalizeImportedItem(raw, idx) {
         if (!raw || typeof raw !== "object") return null;
 
-        const category = normalizeCategoryName(raw.category);
+        const resolved = resolveCategoryAndSub(
+          raw.category,
+          raw.subCategory ?? raw.sub_category ?? ""
+        );
+        const category = resolved.category;
+        const subCategory = resolved.subCategory;
 
         const rawMember =
           raw.memberCount ??
@@ -2294,6 +2355,7 @@ create policy "Admin delete archive"
         return {
           id: rawId || fallbackId,
           category,
+          subCategory,
           date: String(raw.date || getTodayISO())
             .trim()
             .replace(/\./g, "-"),
@@ -2365,53 +2427,28 @@ create policy "Admin delete archive"
         dom.dbBulkUploadBtn.disabled = true;
         dom.dbBulkResultText.textContent = `${normalized.length}건 업로드 중...`;
         try {
-          const rows = normalized.map(itemToDbRow);
+          let rows = normalized.map(itemToDbRow);
           const endpoint = `${state.dbConfig.url}/rest/v1/archive_items?on_conflict=id`;
-          let res = await fetch(endpoint, {
-            method: "POST",
-            headers: buildSupabaseHeaders(token, {
-              "Content-Type": "application/json",
-              Prefer: "resolution=merge-duplicates,return=representation",
-            }),
-            body: JSON.stringify(rows),
-          });
-
-          if (!res.ok) {
+          let res = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            res = await fetch(endpoint, {
+              method: "POST",
+              headers: buildSupabaseHeaders(token, {
+                "Content-Type": "application/json",
+                Prefer: "resolution=merge-duplicates,return=representation",
+              }),
+              body: JSON.stringify(rows),
+            });
+            if (res.ok) break;
             const msg = await res.text().catch(() => "");
-            if (
-              res.status === 400 &&
-              (msg.includes("twitter_url") || msg.includes("other_url"))
-            ) {
-              const hasExtraLinks = rows.some(
-                (r) => r.twitter_url || r.other_url
-              );
-              if (!hasExtraLinks) {
-                const fallbackRows = rows.map((r) => {
-                  const copy = Object.assign({}, r);
-                  delete copy.twitter_url;
-                  delete copy.other_url;
-                  return copy;
-                });
-                res = await fetch(endpoint, {
-                  method: "POST",
-                  headers: buildSupabaseHeaders(token, {
-                    "Content-Type": "application/json",
-                    Prefer: "resolution=merge-duplicates,return=representation",
-                  }),
-                  body: JSON.stringify(fallbackRows),
-                });
-                if (!res.ok) {
-                  const retryMsg = await res.text().catch(() => "");
-                  throw new Error(`HTTP ${res.status} ${retryMsg.slice(0, 140)}`);
-                }
-              } else {
-                throw new Error(
-                  "트위터/기타 링크 컬럼이 DB에 없습니다. 2단계 SQL을 Supabase에서 한 번 실행해 주세요."
-                );
+            if (res.status === 400) {
+              const fallback = applySchemaFallbackToRows(rows, msg);
+              if (fallback) {
+                rows = fallback;
+                continue;
               }
-            } else {
-              throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
             }
+            throw new Error(`HTTP ${res.status} ${msg.slice(0, 140)}`);
           }
 
           await fetchDbItems(true);
@@ -2679,6 +2716,7 @@ create policy "Admin delete archive"
           formatDate(item.date),
           item.challenge,
           item.category,
+          item.subCategory,
           memberText,
         ]
           .concat(Array.isArray(item.tags) ? item.tags : [])
@@ -2748,22 +2786,22 @@ create policy "Admin delete archive"
         if (Array.isArray(state.dbItems)) {
           return state.dbItems;
         }
-        // DB가 설정되어 불러오는 중이거나 일반 방문자 화면에서는 로컬 샘플을 노출하지 않음
-        if (isDbConfigured() || !isAdminUiVisible()) {
-          return [];
-        }
-        const tempList = state.customItems.map((i) =>
-          Object.assign({}, i, {
-            category: normalizeCategoryName(i.category),
+        const tempList = state.customItems.map((i) => {
+          const resolved = resolveCategoryAndSub(i.category, i.subCategory);
+          return Object.assign({}, i, {
+            category: resolved.category,
+            subCategory: resolved.subCategory,
             _isTemp: true,
-          })
-        );
-        const baseList = BASE_DATA.map((i) =>
-          Object.assign({}, i, {
-            category: normalizeCategoryName(i.category),
+          });
+        });
+        const baseList = BASE_DATA.map((i) => {
+          const resolved = resolveCategoryAndSub(i.category, i.subCategory);
+          return Object.assign({}, i, {
+            category: resolved.category,
+            subCategory: resolved.subCategory,
             _isTemp: false,
-          })
-        );
+          });
+        });
         return tempList.concat(baseList);
       }
 
@@ -2801,7 +2839,7 @@ create policy "Admin delete archive"
         return source.filter(
           (i) =>
             i.category === "사진" ||
-            (["X-멤버", "위버스댓글/DM", "에딧"].includes(i.category) &&
+            (["떡밥", "위버스댓글/DM", "에딧"].includes(i.category) &&
               Boolean(safeUrl(i.imageUrl)))
         );
       }
@@ -2822,6 +2860,11 @@ create policy "Admin delete archive"
         let list = base;
         if (state.selectedYear !== "전체") {
           list = list.filter((i) => getYear(i.date) === state.selectedYear);
+        }
+        if (state.activeTab === "떡밥" && state.tteokbapSubFilter !== "전체") {
+          list = list.filter(
+            (i) => (i.subCategory || "") === state.tteokbapSubFilter
+          );
         }
         if (state.activeTab === "위버스 라이브" && state.liveMemberFilter !== "전체") {
           list = list.filter(
@@ -2863,6 +2906,8 @@ create policy "Admin delete archive"
         tabSearchWrap: document.getElementById("tab-search-wrap"),
         tabSearchInput: document.getElementById("tab-search-input"),
         tabSortBtn: document.getElementById("tab-sort-btn"),
+        tteokbapSubFilterWrap: document.getElementById("tteokbap-sub-filter-wrap"),
+        tteokbapSubFilterChips: document.getElementById("tteokbap-sub-filter-chips"),
         liveMemberFilterWrap: document.getElementById("live-member-filter-wrap"),
         liveMemberFilterChips: document.getElementById("live-member-filter-chips"),
         archiveContent: document.getElementById("archive-content"),
@@ -2897,6 +2942,8 @@ create policy "Admin delete archive"
         formCategory: document.getElementById("form-category"),
         formDate: document.getElementById("form-date"),
         formMemberGroup: document.getElementById("form-member-group"),
+        formSubCategoryGroup: document.getElementById("form-subcategory-group"),
+        formSubCategory: document.getElementById("form-subcategory"),
         formTitleGroup: document.getElementById("form-title-group"),
         formTitle: document.getElementById("form-title"),
         formChallengeGroup: document.getElementById("form-challenge-group"),
@@ -3377,7 +3424,7 @@ create policy "Admin delete archive"
 
       /** 일반 아카이브 카드 HTML */
       function buildArchiveCardHtml(item, query) {
-        const catStyle = CATEGORY_STYLES[item.category] || CATEGORY_STYLES["콘서트/행사"];
+        const catStyle = CATEGORY_STYLES[item.category] || CATEGORY_STYLES["떡밥"];
         const videoId = extractYouTubeId(item.youtubeUrl);
         const safeWev = safeUrl(item.weverseUrl);
         const safeTw = safeUrl(item.twitterUrl);
@@ -3398,6 +3445,15 @@ create policy "Admin delete archive"
             Number(item.memberCount) === 3
               ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/50">2인 포함 3인</span>`
               : `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50">2인</span>`;
+        }
+
+        // 떡밥 하위 카테고리 배지
+        let subCatBadge = "";
+        if (item.category === "떡밥" && item.subCategory) {
+          subCatBadge = `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100/70 text-amber-900 border border-amber-200/80 dark:bg-amber-900/30 dark:text-amber-200 dark:border-amber-800/50">${highlightText(
+            item.subCategory,
+            query
+          )}</span>`;
         }
 
         // 타임스탬프 목록
@@ -3455,10 +3511,10 @@ create policy "Admin delete archive"
             </div>`;
         }
 
-        // 통합 타임라인 및 이미지 첨부 카드 프리뷰 (사진 / X-멤버 / 위버스댓글/DM / 에딧)
+        // 통합 타임라인 및 이미지 첨부 카드 프리뷰 (사진 / 떡밥 / 위버스댓글/DM / 에딧)
         const showInlinePhoto =
           item.category === "사진" ||
-          (["X-멤버", "위버스댓글/DM", "에딧"].includes(item.category) &&
+          (["떡밥", "위버스댓글/DM", "에딧"].includes(item.category) &&
             Boolean(safeImg));
         const inlineSelfieHtml = showInlinePhoto
           ? `
@@ -3529,6 +3585,7 @@ create policy "Admin delete archive"
                   <i data-lucide="${catStyle.icon}" class="w-3 h-3"></i>
                   ${escapeHtml(item.category)}
                 </span>
+                ${subCatBadge}
                 ${memberBadge}
                 ${
                   item._isTemp
@@ -3579,7 +3636,9 @@ create policy "Admin delete archive"
             </h3>
 
             ${
-              item.category !== "2인 틱톡" && item.challenge
+              item.category !== "2인 틱톡" &&
+              item.category !== "떡밥" &&
+              item.challenge
                 ? `<p class="mt-1 text-xs font-medium text-violet-700 dark:text-violet-300 inline-flex items-center gap-1">
                     <i data-lucide="music" class="w-3 h-3"></i>
                     ${highlightText(item.challenge, query)}
@@ -4035,41 +4094,70 @@ create policy "Admin delete archive"
         dom.globalSearchBanner.classList.remove("flex");
         dom.tabFilterBar.classList.remove("hidden");
 
-        // 연도 칩 (데이터 기준 자동 생성)
+        // 연도 필터 칩 렌더링
         const baseItems = getTabBaseItems();
         const years = getAvailableYears(baseItems);
         if (state.selectedYear !== "전체" && !years.includes(state.selectedYear)) {
           state.selectedYear = "전체";
         }
-        dom.yearFilterChips.innerHTML = ["전체"]
-          .concat(years)
-          .map((y) => {
-            const isSel = state.selectedYear === y;
+        const yearList = ["전체"].concat(years);
+        dom.yearFilterChips.innerHTML = yearList
+          .map((yr) => {
+            const active = state.selectedYear === yr;
             return `
               <button
                 type="button"
                 data-action="select-year"
-                data-year="${escapeHtml(y)}"
-                class="shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition ${
-                  isSel
-                    ? "bg-slate-800 text-white border-slate-800 dark:bg-[#E6EAF0] dark:text-[#12151A] dark:border-[#E6EAF0]"
-                    : "bg-surface-light dark:bg-surface-dark border-borderline-light dark:border-borderline-dark text-slate-600 dark:text-[#CBD5E1] hover:bg-subtle-light dark:hover:bg-subtle-dark"
+                data-year="${escapeHtml(yr)}"
+                class="shrink-0 px-3 py-1.5 rounded-xl text-xs transition whitespace-nowrap ${
+                  active
+                    ? "bg-accent-light text-white dark:bg-accent-dark dark:text-[#0F172A] font-semibold shadow-sm"
+                    : "bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark text-slate-600 dark:text-[#CBD5E1] hover:border-slate-300 dark:hover:border-slate-600 font-medium"
                 }"
               >
-                ${y === "전체" ? "전체 연도" : escapeHtml(y)}
+                ${yr === "전체" ? "전체 연도" : `${escapeHtml(yr)}년`}
               </button>`;
           })
           .join("");
 
-        // 탭 내 검색창 (한글 IME 조합을 유지하기 위해 DOM을 재생성하지 않고 show/hide만 전환)
-        if (state.activeTab !== "전체") {
-          dom.tabSearchWrap.classList.remove("hidden");
-          dom.tabSearchInput.placeholder = `${state.activeTab} 내 검색...`;
-          if (dom.tabSearchInput.value !== state.tabQuery) {
-            dom.tabSearchInput.value = state.tabQuery;
-          }
+        // 탭 내 검색창 (전체 탭이 아닐 때만 표시)
+        dom.tabSearchWrap.classList.toggle("hidden", state.activeTab === "전체");
+
+        // 떡밥 하위 카테고리 필터
+        if (state.activeTab === "떡밥") {
+          dom.tteokbapSubFilterWrap.classList.remove("hidden");
+          dom.tteokbapSubFilterWrap.classList.add("flex");
+          const yearScoped =
+            state.selectedYear === "전체"
+              ? baseItems
+              : baseItems.filter((i) => getYear(i.date) === state.selectedYear);
+          const subOpts = ["전체"].concat(TTEOKBAP_SUBCATEGORIES);
+          dom.tteokbapSubFilterChips.innerHTML = subOpts
+            .map((sub) => {
+              const active = state.tteokbapSubFilter === sub;
+              const cnt =
+                sub === "전체"
+                  ? yearScoped.length
+                  : yearScoped.filter((i) => (i.subCategory || "") === sub).length;
+              return `
+                <button
+                  type="button"
+                  data-action="select-sub"
+                  data-sub="${escapeHtml(sub)}"
+                  class="shrink-0 px-2.5 py-1 rounded-lg text-xs transition whitespace-nowrap inline-flex items-center gap-1 ${
+                    active
+                      ? "bg-surface-light dark:bg-surface-dark text-amber-700 dark:text-amber-300 shadow-sm font-semibold"
+                      : "text-slate-500 dark:text-[#94A0B2] hover:text-slate-800 dark:hover:text-white font-medium"
+                  }"
+                >
+                  <span>${escapeHtml(sub)}</span>
+                  <span class="text-[10px] font-mono opacity-75">${cnt}</span>
+                </button>`;
+            })
+            .join("");
         } else {
-          dom.tabSearchWrap.classList.add("hidden");
+          dom.tteokbapSubFilterWrap.classList.add("hidden");
+          dom.tteokbapSubFilterWrap.classList.remove("flex");
         }
 
         // 위버스 라이브 인원 필터
@@ -4198,7 +4286,7 @@ create policy "Admin delete archive"
 
           const sectionsHtml = groups
             .map((g) => {
-              const st = CATEGORY_STYLES[g.category] || CATEGORY_STYLES["콘서트/행사"];
+              const st = CATEGORY_STYLES[g.category] || CATEGORY_STYLES["떡밥"];
               const gridClass =
                 g.category === "사진"
                   ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"
@@ -4456,11 +4544,15 @@ create policy "Admin delete archive"
 
       function syncFormCategoryFields() {
         const cat = dom.formCategory.value;
+        const subCat = dom.formSubCategory ? dom.formSubCategory.value : "";
         const isPhotoCat = cat === "사진";
         const isEditCat = cat === "에딧";
-        const hasOptionalImg = ["X-멤버", "위버스댓글/DM", "에딧"].includes(cat);
+        const hasOptionalImg =
+          ["위버스댓글/DM", "에딧"].includes(cat) ||
+          (cat === "떡밥" && ["X-멤버", "위버스댓글/DM"].includes(subCat));
 
         dom.formMemberGroup.classList.toggle("hidden", cat !== "위버스 라이브");
+        dom.formSubCategoryGroup.classList.toggle("hidden", cat !== "떡밥");
         dom.formTitleGroup.classList.toggle("hidden", cat === "2인 틱톡");
         dom.formChallengeGroup.classList.toggle("hidden", cat !== "2인 틱톡");
         dom.formSelfieGroup.classList.toggle(
@@ -4661,6 +4753,14 @@ create policy "Admin delete archive"
         if (state.activeTab !== "전체") {
           dom.formCategory.value = state.activeTab;
         }
+        if (
+          dom.formCategory.value === "떡밥" &&
+          state.tteokbapSubFilter !== "전체"
+        ) {
+          dom.formSubCategory.value = state.tteokbapSubFilter;
+        } else {
+          dom.formSubCategory.value = "";
+        }
         syncFormCategoryFields();
         syncMemberChoiceButtons();
         renderTimestampFormRows();
@@ -4685,7 +4785,9 @@ create policy "Admin delete archive"
         state.editingItemId = item.id;
         state.editingFromDb = Boolean(item._fromDb);
 
-        dom.formCategory.value = item.category || "콘서트/행사";
+        dom.formCategory.value = item.category || "떡밥";
+        dom.formSubCategory.value =
+          item.category === "떡밥" ? item.subCategory || "" : "";
         dom.formDate.value = item.date || getTodayISO();
         dom.formTitle.value = item.title || "";
         dom.formChallenge.value =
@@ -4709,7 +4811,7 @@ create policy "Admin delete archive"
 
         const useImgField =
           item.category === "사진" ||
-          ["X-멤버", "위버스댓글/DM", "에딧"].includes(item.category);
+          ["떡밥", "위버스댓글/DM", "에딧"].includes(item.category);
         dom.formImageUrl.value = useImgField ? item.imageUrl || "" : "";
         if (useImgField && safeUrl(item.imageUrl)) {
           setFormPreviewStatus("loading");
@@ -4765,11 +4867,13 @@ create policy "Admin delete archive"
 
       function buildFormItem(requireFullValidation) {
         const category = dom.formCategory.value;
+        const subCategory =
+          category === "떡밥" ? dom.formSubCategory.value.trim() : "";
         const isPhotoCat = category === "사진";
         const isEditCat = category === "에딧";
-        const hasOptionalImg = ["X-멤버", "위버스댓글/DM", "에딧"].includes(
-          category
-        );
+        const hasOptionalImg =
+          ["위버스댓글/DM", "에딧"].includes(category) ||
+          (category === "떡밥" && ["X-멤버", "위버스댓글/DM"].includes(subCategory));
         const date = dom.formDate.value.trim();
         const title = dom.formTitle.value.trim();
         const content = dom.formContent.value.trim();
@@ -4873,7 +4977,9 @@ create policy "Admin delete archive"
           source,
           tags,
         };
-
+        if (category === "떡밥" && subCategory) {
+          item.subCategory = subCategory;
+        }
         if (category === "위버스 라이브") {
           item.memberCount = state.formMemberCount === "3" ? 3 : 2;
         }
@@ -4903,6 +5009,7 @@ create policy "Admin delete archive"
 
       function resetFormFields() {
         dom.formDate.value = getTodayISO();
+        dom.formSubCategory.value = "";
         dom.formTitle.value = "";
         dom.formChallenge.value = "";
         dom.formContent.value = "";
@@ -5081,6 +5188,7 @@ create policy "Admin delete archive"
           state.globalQuery = "";
           state.tabQuery = "";
           state.selectedYear = "전체";
+          state.tteokbapSubFilter = "전체";
           state.liveMemberFilter = "전체";
           state.activeTab = "전체";
           dom.globalSearchInput.value = "";
@@ -5320,6 +5428,7 @@ create policy "Admin delete archive"
           const btn = e.target.closest("[data-action='select-tab']");
           if (!btn) return;
           state.activeTab = btn.dataset.tab;
+          state.tteokbapSubFilter = "전체";
           state.globalQuery = "";
           state.tabQuery = "";
           dom.globalSearchInput.value = "";
@@ -5333,6 +5442,16 @@ create policy "Admin delete archive"
           const btn = e.target.closest("[data-action='select-year']");
           if (!btn) return;
           state.selectedYear = btn.dataset.year;
+          stopAllPlayers();
+          renderFilterBar();
+          renderArchiveContent();
+        });
+
+        // 떡밥 하위 카테고리 필터 클릭
+        dom.tteokbapSubFilterChips.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-action='select-sub']");
+          if (!btn) return;
+          state.tteokbapSubFilter = btn.dataset.sub || "전체";
           stopAllPlayers();
           renderFilterBar();
           renderArchiveContent();
@@ -5432,6 +5551,10 @@ create policy "Admin delete archive"
 
         // 폼 입력 연동
         dom.formCategory.addEventListener("change", () => {
+          showFormError("");
+          syncFormCategoryFields();
+        });
+        dom.formSubCategory.addEventListener("change", () => {
           showFormError("");
           syncFormCategoryFields();
         });
