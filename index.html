@@ -721,7 +721,7 @@
     aria-label="자료 추가 및 코드 생성"
     class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-5"
   >
-    <div class="w-full max-w-2xl bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+    <div class="w-full max-w-2xl bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark rounded-2xl shadow-2xl flex flex-col max-h-[90dvh] overflow-hidden">
       <!-- 모달 헤더 -->
       <div class="flex items-center justify-between px-5 py-4 border-b border-borderline-light dark:border-borderline-dark shrink-0">
         <div>
@@ -791,6 +791,24 @@
               <i data-lucide="cloud-upload" class="w-4 h-4 shrink-0"></i>
               관리자 로그인됨 · 입력한 자료가 Supabase DB에 즉시 영구 저장됩니다.
             </span>
+          </div>
+
+          <!-- DB 연결됨 + 현재 기기 미로그인 안내 배너 -->
+          <div
+            id="form-db-login-banner"
+            class="hidden rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex-wrap items-center justify-between gap-2"
+          >
+            <span class="inline-flex items-center gap-1.5 font-medium">
+              <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+              이 기기에서 관리자 로그인을 하면 DB에 바로 저장할 수 있습니다.
+            </span>
+            <button
+              id="form-goto-login-btn"
+              type="button"
+              class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition shrink-0"
+            >
+              관리자 로그인하기
+            </button>
           </div>
 
           <div
@@ -2399,6 +2417,8 @@ create policy "Admin delete archive"
         modalTempCountBadge: document.getElementById("modal-temp-count-badge"),
         addItemForm: document.getElementById("add-item-form"),
         formDbModeBanner: document.getElementById("form-db-mode-banner"),
+        formDbLoginBanner: document.getElementById("form-db-login-banner"),
+        formGotoLoginBtn: document.getElementById("form-goto-login-btn"),
         formErrorBox: document.getElementById("form-error-box"),
         formErrorText: document.getElementById("form-error-text"),
         formCategory: document.getElementById("form-category"),
@@ -3249,26 +3269,40 @@ create policy "Admin delete archive"
         if (connected && loggedIn) {
           dom.formDbModeBanner.classList.remove("hidden");
           dom.formDbModeBanner.classList.add("flex");
+          dom.formDbLoginBanner.classList.add("hidden");
+          dom.formDbLoginBanner.classList.remove("flex");
+          dom.copyDraftJsonBtn.classList.add("hidden");
+          dom.copyDraftJsonBtn.classList.remove("inline-flex");
           dom.submitPreviewBtn.innerHTML = isEditing
             ? '<i data-lucide="save" class="w-4 h-4"></i>DB 수정 저장'
             : '<i data-lucide="cloud-upload" class="w-4 h-4"></i>DB에 영구 저장';
         } else {
           dom.formDbModeBanner.classList.add("hidden");
           dom.formDbModeBanner.classList.remove("flex");
+          if (connected && !loggedIn) {
+            dom.formDbLoginBanner.classList.remove("hidden");
+            dom.formDbLoginBanner.classList.add("flex");
+          } else {
+            dom.formDbLoginBanner.classList.add("hidden");
+            dom.formDbLoginBanner.classList.remove("flex");
+          }
+          dom.copyDraftJsonBtn.classList.remove("hidden");
+          dom.copyDraftJsonBtn.classList.add("inline-flex");
           dom.submitPreviewBtn.innerHTML = isEditing
             ? '<i data-lucide="save" class="w-4 h-4"></i>수정 저장'
             : '<i data-lucide="check" class="w-4 h-4"></i>미리보기 추가';
         }
         refreshIcons(dom.submitPreviewBtn);
+        refreshIcons(dom.formDbLoginBanner);
 
-        // 4. DB 설정 패널 내부 상태
+        // 4. DB 패널 상태 텍스트 및 버튼 동기화
         if (connected) {
           dom.dbPanelStatusTitle.textContent = loggedIn
             ? `Supabase DB 연결됨 · 관리자 로그인 (${state.dbItems.length}건)`
             : `Supabase DB 연결됨 · 읽기 전용 (${state.dbItems.length}건)`;
           dom.dbPanelStatusDesc.textContent = loggedIn
-            ? "새 자료를 추가하거나 카드의 삭제 버튼을 누르면 모든 방문자에게 즉시 반영됩니다."
-            : "방문자 모드로 DB 자료를 불러오고 있습니다. 자료를 추가·삭제하려면 아래에서 관리자 로그인하세요.";
+            ? "새 자료를 입력하면 DB에 즉시 저장되며, 카드에서 수정·삭제할 수 있습니다."
+            : "자료를 추가·수정·삭제하려면 아래 3단계에서 관리자 로그인을 진행하세요.";
           dom.dbRefreshBtn.classList.remove("hidden");
           dom.dbRefreshBtn.classList.add("inline-flex");
         } else if (configured && state.dbError) {
@@ -4454,34 +4488,39 @@ create policy "Admin delete archive"
         dom.modalTabFormBtn.addEventListener("click", () => switchModalTab("form"));
         dom.modalTabDbBtn.addEventListener("click", () => switchModalTab("db"));
         dom.modalTabManageBtn.addEventListener("click", () => switchModalTab("manage"));
+        dom.formGotoLoginBtn.addEventListener("click", () => {
+          switchModalTab("db");
+          setTimeout(() => {
+            if (dom.dbLoginEmail) dom.dbLoginEmail.focus();
+          }, 80);
+        });
 
-        // DB 연동 & 관리자 로그인 이벤트
-        dom.dbSaveConfigBtn.addEventListener("click", async () => {
+        // Supabase DB 연동 / 관리자 패널 버튼 이벤트
+        dom.dbSaveConfigBtn.addEventListener("click", () => {
           const url = normalizeSupabaseUrl(dom.dbUrlInput.value);
-          const anonKey = dom.dbKeyInput.value.trim();
-          if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) && !safeUrl(url)) {
-            showToast("올바른 Supabase Project URL(https://...)을 입력해 주세요.", "error");
-            return;
-          }
-          if (!anonKey) {
-            showToast("Publishable Key(또는 Anon Public Key)를 입력해 주세요.", "error");
-            return;
-          }
-          if (isSecretSupabaseKey(anonKey)) {
+          const key = dom.dbKeyInput.value.trim();
+          if (!url || !/^https?:\/\//i.test(url) || !key) {
             showToast(
-              "Secret 키(sb_secret_...)는 브라우저에서 사용할 수 없습니다! 바로 위의 Publishable 키(sb_publishable_...)를 넣어주세요.",
+              "Project URL(https://...)과 Publishable Key를 모두 입력해 주세요.",
               "error"
             );
             return;
           }
-          state.dbConfig = { url, anonKey, fromCode: false };
+          if (isSecretSupabaseKey(key)) {
+            showToast(
+              "Secret key(sb_secret_...)는 브라우저에서 사용할 수 없습니다. Publishable key(sb_publishable_...)를 입력해 주세요.",
+              "error"
+            );
+            return;
+          }
           try {
             localStorage.setItem(
               STORAGE_KEY_DB_CFG,
-              JSON.stringify({ url, anonKey })
+              JSON.stringify({ url, anonKey: key })
             );
           } catch (e) {}
-          await fetchDbItems(false);
+          state.dbConfig = { url, anonKey: key, fromCode: false };
+          fetchDbItems(false);
         });
 
         dom.dbDisconnectBtn.addEventListener("click", () => {
