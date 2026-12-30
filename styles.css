@@ -1,0 +1,23 @@
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+mark.hl {
+  background-color: rgba(250, 204, 21, 0.35);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.dark mark.hl {
+  background-color: rgba(250, 204, 21, 0.25);
+}
+
+.twitter-embed-slot iframe {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
