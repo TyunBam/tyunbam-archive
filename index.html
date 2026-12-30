@@ -729,7 +729,7 @@
             <span class="text-accent-light dark:text-accent-dark inline-flex">
               <i data-lucide="database" class="w-4 h-4"></i>
             </span>
-            자료 추가 / 코드 생성
+            <span id="add-modal-title-text">자료 추가 / 코드 생성</span>
           </h2>
           <p class="text-xs text-slate-500 dark:text-[#94A0B2] mt-0.5">
             브라우저에 임시 미리보기 저장 후, JSON을 복사해 코드 상단에 붙여넣으세요.
@@ -1434,6 +1434,8 @@ create policy "Admin delete archive"
         },
         // 자료 추가 / JSON 모달 상태
         modalTab: "form", // "form" | "db" | "manage"
+        editingItemId: null, // 수정 중인 항목 ID (null이면 새 자료 추가 모드)
+        editingFromDb: false, // 수정 대상이 Supabase DB 항목인지 여부
         jsonViewMode: "temp", // "temp" | "all"
         formMemberCount: "2",
         formTimestamps: [{ id: 1, time: "", label: "" }],
@@ -1800,6 +1802,35 @@ create policy "Admin delete archive"
         if (!res.ok) {
           const errText = await res.text();
           throw new Error(`저장 실패 (${res.status}): ${errText.slice(0, 120)}`);
+        }
+        const rows = await res.json();
+        return Array.isArray(rows) && rows[0] ? dbRowToItem(rows[0]) : item;
+      }
+
+      /** Supabase DB 기존 항목 수정 (관리자 인증 필요) */
+      async function updateDbItem(item) {
+        const token = await ensureFreshToken();
+        if (!token) {
+          throw new Error("관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        }
+        const res = await fetch(
+          `${state.dbConfig.url}/rest/v1/archive_items?id=eq.${encodeURIComponent(
+            item.id
+          )}`,
+          {
+            method: "PATCH",
+            headers: {
+              apikey: state.dbConfig.anonKey,
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+              Prefer: "return=representation",
+            },
+            body: JSON.stringify(itemToDbRow(item)),
+          }
+        );
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`수정 실패 (${res.status}): ${errText.slice(0, 120)}`);
         }
         const rows = await res.json();
         return Array.isArray(rows) && rows[0] ? dbRowToItem(rows[0]) : item;
@@ -2326,6 +2357,7 @@ create policy "Admin delete archive"
         lightboxRawLink: document.getElementById("lightbox-raw-link"),
         // 자료 추가 / 코드 생성 모달
         addModal: document.getElementById("add-modal"),
+        addModalTitleText: document.getElementById("add-modal-title-text"),
         addModalCloseBtn: document.getElementById("add-modal-close-btn"),
         modalTabFormBtn: document.getElementById("modal-tab-form-btn"),
         modalTabDbBtn: document.getElementById("modal-tab-db-btn"),
@@ -2448,6 +2480,96 @@ create policy "Admin delete archive"
           .map(
             (clean) => `
               <button
+                type="button"
+                data-action="tag-search"
+                data-tag="${escapeHtml(clean)}"
+                class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-subtle-light dark:bg-subtle-dark text-slate-600 dark:text-[#A8B4C4] hover:text-accent-light dark:hover:text-accent-dark hover:bg-slate-200/70 dark:hover:bg-slate-700/60 transition"
+              >
+                #${highlightText(clean, query)}
+              </button>`
+          )
+          .join("");
+        return chips ? `<div class="flex flex-wrap gap-1.5">${chips}</div>` : "";
+      }
+
+      /** 유튜브 썸네일 버튼 HTML (초기 로딩 최적화: 클릭 전에는 iframe 미생성) */
+      function buildYouTubeThumbInnerHtml(item, videoId, ratioClass) {
+        const isShorts = item.category === "2인 틱톡";
+        const thumbUrl = `https://img.youtube.com/vi/${encodeURIComponent(
+          videoId
+        )}/hqdefault.jpg`;
+        return `
+          <button
+            type="button"
+            data-action="play-video"
+            data-id="${escapeHtml(item.id)}"
+            data-sec="0"
+            aria-label="${escapeHtml(item.title)} 영상 바로 재생"
+            class="yt-thumb-btn relative w-full ${ratioClass} block overflow-hidden bg-slate-900 rounded-xl group focus:outline-none focus:ring-2 focus:ring-accent-light dark:focus:ring-accent-dark"
+          >
+            <img
+              src="${thumbUrl}"
+              data-img-role="yt-thumb"
+              alt="${escapeHtml(item.title)} 썸네일"
+              loading="lazy"
+              class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+            <div class="absolute inset-0 bg-black/25 group-hover:bg-black/35 transition-colors flex items-center justify-center">
+              <div class="yt-play-circle w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-600/95 text-white flex items-center justify-center shadow-lg transition-transform duration-200">
+                <svg class="w-6 h-6 ml-0.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5v14l11-7z"></path>
+                </svg>
+              </div>
+            </div>
+            <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-medium backdrop-blur-sm">
+              ${isShorts ? "Shorts · 클릭하여 재생" : "클릭하여 바로 재생"}
+            </span>
+          </button>`;
+      }
+
+      /** 유튜브 인라인 iframe 플레이어 HTML (모달 금지, 카드 내부 즉시 교체) */
+      function buildYouTubeIframeInnerHtml(item, videoId, ratioClass, startSec) {
+        const restricted = isRestrictedEmbedEnv();
+        const params = new URLSearchParams({
+          autoplay: "1",
+          rel: "0",
+          playsinline: "1",
+          modestbranding: "1",
+        });
+        if (startSec && startSec > 0) {
+          params.set("start", String(startSec));
+        }
+        if (!restricted && window.location && window.location.origin) {
+          params.set("enablejsapi", "1");
+          params.set("origin", window.location.origin);
+        }
+        const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(
+          videoId
+        )}?${params.toString()}`;
+        const directUrl = buildYouTubeWatchUrl(videoId, item.youtubeUrl, startSec);
+
+        const noticeHtml = restricted
+          ? `<div class="mt-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+              <span>프리뷰/로컬 파일 환경에서는 유튜브 정책상 임베드가 제한될 수 있습니다. (도메인 배포 시 정상 재생)</span>
+              <a href="${escapeHtml(
+                directUrl
+              )}" target="_blank" rel="noopener noreferrer" class="shrink-0 font-semibold underline">유튜브에서 바로 보기 ↗</a>
+            </div>`
+          : "";
+
+        return `
+          <div class="relative w-full ${ratioClass} overflow-hidden bg-black rounded-xl">
+            <iframe
+              src="${embedUrl}"
+              title="${escapeHtml(item.title)}"
+              class="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen
+            ></iframe>
+          </div>${noticeHtml}`;
+      }
+
       /** 위버스 라이브 썸네일 카드 HTML (저장된 썸네일 또는 OG 자동 추출) */
       function buildWeverseThumbInnerHtml(thumbUrl, weverseUrl, title) {
         return `
@@ -2595,6 +2717,7 @@ create policy "Admin delete archive"
       function buildSelfieTileHtml(item, query) {
         const safeImg = safeUrl(item.imageUrl);
         const canDelete = Boolean(item._fromDb && isAdminLoggedIn());
+        const canEdit = Boolean(canDelete || item._isTemp);
         const isArmed = state.deleteArmedId === item.id;
         return `
           <article class="group bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark rounded-2xl overflow-hidden shadow-card dark:shadow-card-dark hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col">
@@ -2637,18 +2760,35 @@ create policy "Admin delete archive"
                   ${highlightText(item.title, query)}
                 </h3>
                 ${
-                  canDelete
-                    ? `<button
-                        type="button"
-                        data-action="delete-db-item"
-                        data-id="${escapeHtml(item.id)}"
-                        title="DB에서 삭제"
-                        class="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold transition ${
-                          isArmed
-                            ? "bg-rose-600 text-white"
-                            : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
-                        }"
-                      >${isArmed ? "확인" : "삭제"}</button>`
+                  canEdit || canDelete
+                    ? `<div class="flex items-center gap-1 shrink-0">
+                        ${
+                          canEdit
+                            ? `<button
+                                type="button"
+                                data-action="edit-item"
+                                data-id="${escapeHtml(item.id)}"
+                                title="항목 수정"
+                                class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-slate-400 hover:text-accent-light dark:hover:text-accent-dark transition"
+                              >수정</button>`
+                            : ""
+                        }
+                        ${
+                          canDelete
+                            ? `<button
+                                type="button"
+                                data-action="delete-db-item"
+                                data-id="${escapeHtml(item.id)}"
+                                title="DB에서 삭제"
+                                class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold transition ${
+                                  isArmed
+                                    ? "bg-rose-600 text-white"
+                                    : "text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                                }"
+                              >${isArmed ? "확인" : "삭제"}</button>`
+                            : ""
+                        }
+                      </div>`
                     : ""
                 }
               </div>
@@ -2672,6 +2812,7 @@ create policy "Admin delete archive"
         const safeWev = safeUrl(item.weverseUrl);
         const safeImg = safeUrl(item.imageUrl);
         const canDelete = Boolean(item._fromDb && isAdminLoggedIn());
+        const canEdit = Boolean(canDelete || item._isTemp);
         const isArmed = state.deleteArmedId === item.id;
         const displayTitle =
           item.category === "2인 틱톡"
@@ -2801,6 +2942,19 @@ create policy "Admin delete archive"
                 <time class="text-xs font-medium text-slate-400 dark:text-[#8E99AB] font-mono">
                   ${highlightText(formatDate(item.date), query)}
                 </time>
+                ${
+                  canEdit
+                    ? `<button
+                        type="button"
+                        data-action="edit-item"
+                        data-id="${escapeHtml(item.id)}"
+                        title="항목 수정"
+                        class="px-2 py-0.5 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-accent-light dark:hover:text-accent-dark hover:bg-subtle-light dark:hover:bg-subtle-dark transition inline-flex items-center gap-1"
+                      >
+                        <i data-lucide="pencil" class="w-3 h-3"></i>
+                      </button>`
+                    : ""
+                }
                 ${
                   canDelete
                     ? `<button
@@ -3053,16 +3207,24 @@ create policy "Admin delete archive"
         dom.modalDbBadge.classList.toggle("hidden", !connected);
 
         // 3. 입력 폼 상단 배너 & 저장 버튼 문구
+        const isEditing = Boolean(state.editingItemId);
+        if (dom.addModalTitleText) {
+          dom.addModalTitleText.textContent = isEditing
+            ? "자료 수정"
+            : "자료 추가 / 코드 생성";
+        }
         if (connected && loggedIn) {
           dom.formDbModeBanner.classList.remove("hidden");
           dom.formDbModeBanner.classList.add("flex");
-          dom.submitPreviewBtn.innerHTML =
-            '<i data-lucide="cloud-upload" class="w-4 h-4"></i>DB에 영구 저장';
+          dom.submitPreviewBtn.innerHTML = isEditing
+            ? '<i data-lucide="save" class="w-4 h-4"></i>DB 수정 저장'
+            : '<i data-lucide="cloud-upload" class="w-4 h-4"></i>DB에 영구 저장';
         } else {
           dom.formDbModeBanner.classList.add("hidden");
           dom.formDbModeBanner.classList.remove("flex");
-          dom.submitPreviewBtn.innerHTML =
-            '<i data-lucide="check" class="w-4 h-4"></i>미리보기 추가';
+          dom.submitPreviewBtn.innerHTML = isEditing
+            ? '<i data-lucide="save" class="w-4 h-4"></i>수정 저장'
+            : '<i data-lucide="check" class="w-4 h-4"></i>미리보기 추가';
         }
         refreshIcons(dom.submitPreviewBtn);
 
@@ -3821,6 +3983,11 @@ create policy "Admin delete archive"
         showFormError("");
         state.resetArmed = false;
         if (state.resetTimerId) clearTimeout(state.resetTimerId);
+        if (state.editingItemId) {
+          state.editingItemId = null;
+          state.editingFromDb = false;
+          resetFormFields();
+        }
 
         if (!dom.formDate.value) dom.formDate.value = getTodayISO();
         if (state.activeTab !== "전체") {
@@ -3829,7 +3996,79 @@ create policy "Admin delete archive"
         syncFormCategoryFields();
         syncMemberChoiceButtons();
         renderTimestampFormRows();
+        renderDbStatusUI();
         switchModalTab(initialTab || "form");
+
+        dom.addModal.classList.remove("hidden");
+        dom.addModal.classList.add("flex");
+        updateBodyScrollLock();
+        refreshIcons(dom.addModal);
+      }
+
+      /** 기존 항목 수정을 위해 모달을 열고 입력란 채우기 */
+      function openEditModal(itemId) {
+        const item = findItemById(itemId);
+        if (!item) return;
+
+        showFormError("");
+        state.resetArmed = false;
+        if (state.resetTimerId) clearTimeout(state.resetTimerId);
+
+        state.editingItemId = item.id;
+        state.editingFromDb = Boolean(item._fromDb);
+
+        dom.formCategory.value = item.category || "떡밥";
+        dom.formDate.value = item.date || getTodayISO();
+        dom.formTitle.value = item.title || "";
+        dom.formChallenge.value =
+          item.category === "2인 틱톡"
+            ? item.challenge || item.title || ""
+            : item.challenge || "";
+        dom.formContent.value = item.content || "";
+        dom.formSource.value = item.source || "";
+        dom.formYoutubeUrl.value = item.youtubeUrl || "";
+        const vid = extractYouTubeId(item.youtubeUrl);
+        if (vid) {
+          dom.formYtIdBadge.textContent = `ID: ${vid}`;
+          dom.formYtIdBadge.classList.remove("hidden");
+        } else {
+          dom.formYtIdBadge.classList.add("hidden");
+        }
+        dom.formWeverseUrl.value = item.weverseUrl || "";
+        dom.formWeverseThumbUrl.value =
+          item.category === "위버스 라이브" ? item.imageUrl || "" : "";
+        syncWeverseThumbPreview();
+
+        dom.formImageUrl.value =
+          item.category === "셀카" ? item.imageUrl || "" : "";
+        if (item.category === "셀카" && safeUrl(item.imageUrl)) {
+          setFormPreviewStatus("loading");
+          dom.formPreviewImg.src = safeUrl(item.imageUrl);
+        } else {
+          dom.formPreviewImg.src = "";
+          setFormPreviewStatus("idle");
+        }
+
+        dom.formTags.value = Array.isArray(item.tags)
+          ? item.tags.map((t) => `#${String(t).replace(/^#/, "")}`).join(", ")
+          : "";
+        state.formMemberCount = Number(item.memberCount) === 3 ? "3" : "2";
+
+        if (Array.isArray(item.timestamps) && item.timestamps.length > 0) {
+          state.formTimestamps = item.timestamps.map((ts) => ({
+            id: state.nextTsRowId++,
+            time: ts.time || "",
+            label: ts.label || "",
+          }));
+        } else {
+          state.formTimestamps = [{ id: state.nextTsRowId++, time: "", label: "" }];
+        }
+
+        syncFormCategoryFields();
+        syncMemberChoiceButtons();
+        renderTimestampFormRows();
+        renderDbStatusUI();
+        switchModalTab("form");
 
         dom.addModal.classList.remove("hidden");
         dom.addModal.classList.add("flex");
@@ -3840,6 +4079,12 @@ create policy "Admin delete archive"
       function closeAddModal() {
         state.resetArmed = false;
         if (state.resetTimerId) clearTimeout(state.resetTimerId);
+        if (state.editingItemId) {
+          state.editingItemId = null;
+          state.editingFromDb = false;
+          resetFormFields();
+          renderDbStatusUI();
+        }
         dom.addModal.classList.add("hidden");
         dom.addModal.classList.remove("flex");
         updateBodyScrollLock();
@@ -3913,7 +4158,7 @@ create policy "Admin delete archive"
                 .filter((r) => r.time);
 
         const item = {
-          id: generateTempId(),
+          id: state.editingItemId || generateTempId(),
           category,
           date: date || getTodayISO(),
           title:
@@ -3971,7 +4216,57 @@ create policy "Admin delete archive"
         const newItem = buildFormItem(true);
         if (!newItem) return;
 
-        // Supabase DB 연결 + 관리자 로그인 상태면 실제 DB에 즉시 영구 저장!
+        // [수정 모드] 기존 항목 업데이트
+        if (state.editingItemId) {
+          if (state.editingFromDb && Array.isArray(state.dbItems) && isAdminLoggedIn()) {
+            dom.submitPreviewBtn.disabled = true;
+            try {
+              const updatedItem = await updateDbItem(newItem);
+              const idx = state.dbItems.findIndex((i) => i.id === updatedItem.id);
+              if (idx >= 0) {
+                state.dbItems[idx] = updatedItem;
+              } else {
+                state.dbItems.unshift(updatedItem);
+              }
+              state.editingItemId = null;
+              state.editingFromDb = false;
+              stopAllPlayers();
+              resetFormFields();
+              closeAddModal();
+              renderDbStatusUI();
+              renderAll();
+              showToast(
+                `"${updatedItem.title}" 수정 내용이 Supabase DB에 저장되었습니다!`,
+                "success"
+              );
+            } catch (err) {
+              showFormError(
+                err && err.message ? err.message : "DB 수정 중 오류가 발생했습니다."
+              );
+            } finally {
+              dom.submitPreviewBtn.disabled = false;
+            }
+            return;
+          }
+
+          // 로컬 임시 항목 수정
+          const tempIdx = state.customItems.findIndex((i) => i.id === newItem.id);
+          if (tempIdx >= 0) {
+            state.customItems[tempIdx] = newItem;
+            persistCustomItems(state.customItems);
+          }
+          state.editingItemId = null;
+          state.editingFromDb = false;
+          stopAllPlayers();
+          resetFormFields();
+          closeAddModal();
+          renderDbStatusUI();
+          renderAll();
+          showToast(`"${newItem.title}" 항목이 수정되었습니다.`, "success");
+          return;
+        }
+
+        // [신규 추가 모드] Supabase DB 연결 + 관리자 로그인 상태면 실제 DB에 즉시 영구 저장!
         if (Array.isArray(state.dbItems) && isAdminLoggedIn()) {
           dom.submitPreviewBtn.disabled = true;
           try {
@@ -4327,6 +4622,8 @@ create policy "Admin delete archive"
             window.scrollTo({ top: 0, behavior: "smooth" });
           } else if (action === "open-lightbox") {
             openLightbox(target.dataset.id);
+          } else if (action === "edit-item") {
+            openEditModal(target.dataset.id);
           } else if (action === "delete-db-item") {
             handleDeleteDbItemClick(target.dataset.id);
           } else if (action === "retry-db-load") {
