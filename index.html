@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>텬밤 아카이브 · 태현 x 범규 케미 기록소</title>
+  <title>텬밤 아카이브</title>
 
   <!-- 라이트/다크 모드 초기 깜빡임(FOUC) 방지 스크립트 -->
   <script>
@@ -168,9 +168,21 @@
      * ======================================================================
      */
     const SUPABASE_CONFIG = {
-      url: "", // 예: "https://xxxxxxxxxxxx.supabase.co"
-      anonKey: "", // 예: "sb_publishable_..." 또는 "eyJhbGci..."
+      url: "https://kuzcrtrhgbexohlyrail.supabase.co", // 예: "https://xxxxxxxxxxxx.supabase.co"
+      anonKey: "sb_publishable_qSy414aLPNfk5UdwJorRbQ_4xomH3mu", // 예: "sb_publishable_..." 또는 "eyJhbGci..."
     };
+
+    /**
+     * ======================================================================
+     * HIDE_ADMIN_UI_FOR_PUBLIC (일반 방문자용 관리자 UI 숨김 설정)
+     * ----------------------------------------------------------------------
+     * - true  : 일반 방문자에게 상단 [DB / 자료 추가] 및 하단 편집 버튼을 숨깁니다.
+     *           주소 뒤에 ?admin=1 을 붙여 접속하거나(예: https://도메인/?admin=1),
+     *           하단 '비공식 팬메이드 아카이브' 문구를 5번 빠르게 클릭하면 나타납니다.
+     * - false : 모든 방문자에게 항상 버튼을 표시합니다.
+     * ======================================================================
+     */
+    const HIDE_ADMIN_UI_FOR_PUBLIC = true;
 
     /**
      * ======================================================================
@@ -411,7 +423,7 @@
           id="open-db-modal-btn"
           type="button"
           title="DB 연동 및 관리자 로그인"
-          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-medium bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark text-slate-600 dark:text-[#CBD5E1] hover:bg-subtle-light dark:hover:bg-subtle-dark transition active:scale-[0.98] whitespace-nowrap"
+          class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-medium bg-surface-light dark:bg-surface-dark border border-borderline-light dark:border-borderline-dark text-slate-600 dark:text-[#CBD5E1] hover:bg-subtle-light dark:hover:bg-subtle-dark transition active:scale-[0.98] whitespace-nowrap"
         >
           <span id="db-status-dot" class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0"></span>
           <span id="db-status-label" class="hidden md:inline">로컬 모드</span>
@@ -421,7 +433,7 @@
         <button
           id="open-add-modal-btn"
           type="button"
-          class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-accent-light hover:bg-[#3A536F] dark:bg-accent-dark/20 dark:hover:bg-accent-dark/30 text-white dark:text-[#C8DCF2] border border-transparent dark:border-accent-dark/30 transition shadow-sm active:scale-[0.98] whitespace-nowrap"
+          class="hidden items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-accent-light hover:bg-[#3A536F] dark:bg-accent-dark/20 dark:hover:bg-accent-dark/30 text-white dark:text-[#C8DCF2] border border-transparent dark:border-accent-dark/30 transition shadow-sm active:scale-[0.98] whitespace-nowrap"
         >
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span class="hidden sm:inline">자료 추가</span>
@@ -587,22 +599,28 @@
           텬밤 아카이브 · 태현 x 범규 케미 기록소
         </p>
         <p class="mt-0.5">
-          HTML 파일 상단
-          <code class="px-1.5 py-0.5 rounded bg-subtle-light dark:bg-subtle-dark font-mono text-[11px]">DEFAULT_ARCHIVE_DATA</code>
-          배열을 편집해 자료를 영구 추가할 수 있습니다.
+          태현과 범규의 케미와 순간들을 연도별로 기록하는 팬 아카이브입니다.
         </p>
       </div>
       <div class="flex items-center gap-3">
+        <span id="footer-admin-actions" class="hidden items-center gap-3">
+          <button
+            id="footer-add-modal-btn"
+            type="button"
+            class="text-accent-light dark:text-accent-dark hover:underline font-medium inline-flex items-center gap-1"
+          >
+            <i data-lucide="file-json-2" class="w-3.5 h-3.5"></i>
+            자료 추가 / 코드 생성
+          </button>
+          <span class="opacity-40">|</span>
+        </span>
         <button
-          id="footer-add-modal-btn"
+          id="footer-secret-trigger"
           type="button"
-          class="text-accent-light dark:text-accent-dark hover:underline font-medium inline-flex items-center gap-1"
+          class="cursor-default select-none focus:outline-none"
         >
-          <i data-lucide="file-json-2" class="w-3.5 h-3.5"></i>
-          자료 추가 / 코드 생성
+          비공식 팬메이드 아카이브
         </button>
-        <span class="opacity-40">|</span>
-        <span>비공식 팬메이드 아카이브</span>
       </div>
     </div>
   </footer>
@@ -1246,6 +1264,7 @@
       const STORAGE_KEY_THEME = "tyunbam_theme";
       const STORAGE_KEY_DB_CFG = "tyunbam_supabase_cfg_v1";
       const STORAGE_KEY_DB_AUTH = "tyunbam_supabase_auth_v1";
+      const SESSION_KEY_ADMIN_UI = "tyunbam_admin_ui_unlocked";
 
       const SUPABASE_SETUP_SQL = `-- 1. 아카이브 테이블 생성
 create table if not exists public.archive_items (
@@ -1355,6 +1374,7 @@ create policy "Admin delete archive"
         customItems: loadCustomItems(),
         dbConfig: loadDbConfig(),
         dbAuth: loadDbAuth(),
+        adminUiUnlocked: detectAdminUiFromUrl(),
         dbItems: null, // null이면 로컬 모드, 배열이면 Supabase DB 모드
         dbLoading: false,
         dbError: "",
@@ -1388,10 +1408,43 @@ create policy "Admin delete archive"
       };
 
       let touchStartX = null;
+      let secretTapCount = 0;
+      let secretTapTimer = null;
 
       // ---------------------------------------------------------------------
       // 3. 순수 유틸리티 & Supabase 연동 헬퍼
       // ---------------------------------------------------------------------
+
+      /** URL 쿼리(?admin=1) 또는 세션으로 관리자 UI 표시 여부 판별 */
+      function detectAdminUiFromUrl() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const adminParam = params.get("admin");
+          if (adminParam === "1" || adminParam === "true") {
+            try {
+              sessionStorage.setItem(SESSION_KEY_ADMIN_UI, "1");
+            } catch (e) {}
+            return true;
+          }
+          if (adminParam === "0" || adminParam === "false") {
+            try {
+              sessionStorage.removeItem(SESSION_KEY_ADMIN_UI);
+            } catch (e) {}
+            return false;
+          }
+          return sessionStorage.getItem(SESSION_KEY_ADMIN_UI) === "1";
+        } catch (err) {
+          return false;
+        }
+      }
+
+      /** 현재 화면에 관리자 버튼(DB/자료 추가)을 노출할지 여부 */
+      function isAdminUiVisible() {
+        if (typeof HIDE_ADMIN_UI_FOR_PUBLIC !== "undefined" && !HIDE_ADMIN_UI_FOR_PUBLIC) {
+          return true;
+        }
+        return Boolean(state.adminUiUnlocked || isAdminLoggedIn());
+      }
 
       /** localStorage 임시 자료 불러오기 */
       function loadCustomItems() {
@@ -2142,7 +2195,9 @@ create policy "Admin delete archive"
         dbStatusDot: document.getElementById("db-status-dot"),
         dbStatusLabel: document.getElementById("db-status-label"),
         openAddModalBtn: document.getElementById("open-add-modal-btn"),
+        footerAdminActions: document.getElementById("footer-admin-actions"),
         footerAddModalBtn: document.getElementById("footer-add-modal-btn"),
+        footerSecretTrigger: document.getElementById("footer-secret-trigger"),
         themeToggleBtn: document.getElementById("theme-toggle-btn"),
         themeIconSlot: document.getElementById("theme-icon-slot"),
         globalSearchInput: document.getElementById("global-search-input"),
@@ -2847,8 +2902,21 @@ create policy "Admin delete archive"
         refreshIcons(dom.themeIconSlot);
       }
 
+      /** 일반 방문자 vs 관리자 모드(?admin=1)에 따라 상·하단 관리 버튼 표시 전환 */
+      function applyAdminUiVisibility() {
+        const visible = isAdminUiVisible();
+        [dom.openDbModalBtn, dom.openAddModalBtn, dom.footerAdminActions].forEach(
+          (el) => {
+            if (!el) return;
+            el.classList.toggle("hidden", !visible);
+            el.classList.toggle("inline-flex", visible);
+          }
+        );
+      }
+
       /** 헤더 및 모달 내 Supabase DB 연동 / 관리자 로그인 상태 동기화 */
       function renderDbStatusUI() {
+        applyAdminUiVisibility();
         const configured = isDbConfigured();
         const connected = Array.isArray(state.dbItems);
         const loggedIn = isAdminLoggedIn();
@@ -3828,6 +3896,36 @@ create policy "Admin delete archive"
         dom.addModal.addEventListener("click", (e) => {
           if (e.target === dom.addModal) closeAddModal();
         });
+
+        // 비밀 관리자 진입 트리거 (푸터 '비공식 팬메이드 아카이브' 5번 연속 클릭)
+        if (dom.footerSecretTrigger) {
+          dom.footerSecretTrigger.addEventListener("click", () => {
+            secretTapCount += 1;
+            if (secretTapTimer) clearTimeout(secretTapTimer);
+            if (secretTapCount >= 5) {
+              secretTapCount = 0;
+              state.adminUiUnlocked = !state.adminUiUnlocked;
+              try {
+                if (state.adminUiUnlocked) {
+                  sessionStorage.setItem(SESSION_KEY_ADMIN_UI, "1");
+                } else {
+                  sessionStorage.removeItem(SESSION_KEY_ADMIN_UI);
+                }
+              } catch (e) {}
+              applyAdminUiVisibility();
+              showToast(
+                state.adminUiUnlocked
+                  ? "관리자 버튼이 활성화되었습니다."
+                  : "관리자 버튼이 숨겨졌습니다.",
+                "info"
+              );
+              return;
+            }
+            secretTapTimer = setTimeout(() => {
+              secretTapCount = 0;
+            }, 1800);
+          });
+        }
 
         // 모달 내부 탭 전환
         dom.modalTabFormBtn.addEventListener("click", () => switchModalTab("form"));
